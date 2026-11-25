@@ -1,0 +1,24 @@
+# .env and virtual environments
+.env
+.venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Data, caches and model outputs (everything here is regenerable from code + seed)
+data/
+checkpoints/
+*.pt
+*.npy
+*.npz
+*.safetensors
+
+# Build and test artifacts
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# OS
+.DS_Store
