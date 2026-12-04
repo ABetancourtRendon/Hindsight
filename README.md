@@ -18,8 +18,10 @@ report = hindsight.diagnose(env, predictor, n_events=200)  # interaction ratio r
 
 ## Status
 
-Skeleton (v0.0.1). The public functions are declared with their contracts and
-raise `NotImplementedError`.
+Skeleton (v0.0.1). Implemented so far: the boat environment, factual dataset
+collection, the DINOv2-S encoder wrapper and the interaction-ratio estimator
+(`hindsight.diagnostics.estimate_rho`). The four public functions are declared
+with their contracts and raise `NotImplementedError`.
 
 ## Install (CPU)
 
@@ -50,6 +52,7 @@ variable for that one command and is never stored in a file or a remote URL.
 hindsight/            the SDK
   envs/boat.py        boat in a hidden current
   envs/reach.py       2D reaching arm
+  dataset.py          factual episode collection and storage
   encoders.py         frozen encoder wrappers (DINOv2-S first)
   predictor.py        JEPA predictor: architecture + training loop
   counterfactual.py   eq. 6 and eq. 7 + readout fitting
