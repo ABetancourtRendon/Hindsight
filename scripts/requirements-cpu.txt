@@ -1,0 +1,11 @@
+# Versions verified on the CPU sandbox (Python 3.12) for Task 1.
+# torch comes from the CPU-only index; scripts/setup_cpu.sh installs it first.
+torch==2.15.0
+numpy==2.1.3
+gymnasium==1.4.0
+transformers==5.24.1
+huggingface-hub==1.33.0
+einops==0.8.1
+matplotlib==3.9.2
+pytest==9.0.2
+pillow==11.3.0

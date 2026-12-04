@@ -27,11 +27,22 @@ raise `NotImplementedError`.
 bash scripts/setup_cpu.sh
 ```
 
+This creates `.venv` (gitignored) with the CPU-only versions pinned in
+`scripts/requirements-cpu.txt`. The venv is self-contained and lives under the
+project directory, so it survives a sandbox recycle; if it is missing, run the
+setup script again.
+
 ## Test
 
 ```bash
-python -m pytest
+.venv/bin/python -m pytest
 ```
+
+## Publish
+
+Commits are pushed to GitHub only after approval, through
+`scripts/publish.sh`. The token is read from the `GITHUB_TOKEN` environment
+variable for that one command and is never stored in a file or a remote URL.
 
 ## Layout
 
