@@ -17,6 +17,7 @@ export GITHUB_TOKEN
 
 OWNER=ABetancourtRendon
 REPO=Hindsight
+export OWNER  # the credential helper runs in a child shell and reads the owner from the environment
 CANONICAL_URL="https://github.com/${OWNER}/${REPO}.git"
 REMOTE=origin
 export GIT_TERMINAL_PROMPT=0
@@ -49,6 +50,14 @@ check() {
     echo "remote ${REMOTE}: unexpected URL, expected ${CANONICAL_URL}" >&2
     exit 1
   fi
+  # The helper runs in a child shell: it must hand git both fields. Nothing is printed.
+  local fields
+  fields="$(printf 'protocol=https\nhost=github.com\n\n' | git_with_token credential fill 2>/dev/null | grep -c -E '^(username|password)=.+' || true)"
+  if [ "${fields}" -ne 2 ]; then
+    echo "credential helper: supplies ${fields} of 2 fields to git" >&2
+    exit 1
+  fi
+  echo "credential helper: supplies a user name and a token to git"
   api /user | python3 -I -c 'import json, sys; d = json.load(sys.stdin); print("authenticated as:", d.get("login", d.get("message")))'
   api "/repos/${OWNER}/${REPO}" | python3 -I -c '
 import json, sys
