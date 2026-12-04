@@ -27,11 +27,10 @@ SPEC = {
         ("n_iters", 3),
         ("n_candidates", 64),
     ],
-    "diagnose": [("env", EMPTY), ("predictor", EMPTY), ("n_events", 200)],
 }
 
 
-def test_exports_exactly_the_four_public_functions():
+def test_exports_exactly_the_three_public_functions():
     assert hindsight.__all__ == list(SPEC)
 
 

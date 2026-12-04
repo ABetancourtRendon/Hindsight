@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-PUBLIC_API = ["fit_predictor", "counterfactual", "hindsight_plan", "diagnose"]
+PUBLIC_API = ["fit_predictor", "counterfactual", "hindsight_plan"]
 
 
 def _is_torch(name: str) -> bool:
