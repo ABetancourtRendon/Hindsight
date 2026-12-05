@@ -13,14 +13,14 @@ import hindsight
 predictor = hindsight.fit_predictor(env, encoder="dinov2-s", n_episodes=8000)
 s_hat = hindsight.counterfactual(predictor, transition, alt_action, mode="readout")
 action = hindsight.hindsight_plan(predictor, transition, goal, n_iters=3, n_candidates=64)
-report = hindsight.diagnose(env, predictor, n_events=200)  # interaction ratio rho
+rho = hindsight.diagnostics.estimate_rho(env)["rho"]  # where residual reuse is valid
 ```
 
 ## Status
 
 Skeleton (v0.0.1). Implemented so far: the boat environment, factual dataset
 collection, the DINOv2-S encoder wrapper and the interaction-ratio estimator
-(`hindsight.diagnostics.estimate_rho`). The four public functions are declared
+(`hindsight.diagnostics.estimate_rho`). The three public functions are declared
 with their contracts and raise `NotImplementedError`.
 
 ## Install (CPU)
