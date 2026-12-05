@@ -7,6 +7,14 @@ action would have done under the disturbance that actually occurred. `hindsight`
 answers it by reusing the observed outcome and swapping in the world model's
 action contrast, and tells you where that reuse is valid.
 
+## For agents
+
+Read `AGENTS.md` first. In short: `bash scripts/setup_cpu.sh`, then run everything
+with `.venv/bin/python`. `.venv/bin/python -m hindsight.verify` is the gate and
+`.venv/bin/python -m pytest -q` the tests. `scripts/train_boat.py` trains the
+canonical predictor. Counterfactual outcomes are never used for training or model
+selection; the factual holdout loss decides.
+
 ```python
 import hindsight
 
