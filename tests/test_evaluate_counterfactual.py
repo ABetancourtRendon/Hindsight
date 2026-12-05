@@ -94,6 +94,22 @@ def test_cached_encoder_answers_by_frame_content_and_refuses_unknown_frames():
         evaluation.CachedEncoder(frames, next_frames, embeddings[:3])
 
 
+def test_cached_encoder_accepts_a_repeated_picture_with_one_embedding():
+    # Episode 1 starts where episode 0 ended: the same picture sits in rows 1 and 2.
+    frames = np.zeros((2, 3, 3, 3), dtype=np.uint8)
+    frames[1] = 7
+    next_frames = np.zeros((2, 3, 3, 3), dtype=np.uint8)
+    next_frames[0] = 7
+    next_frames[1] = 9
+    embeddings = np.array([[0, 0], [1, 1], [1, 1], [2, 2]], dtype=np.float32)
+    encoder = evaluation.CachedEncoder(frames, next_frames, embeddings)
+    np.testing.assert_array_equal(encoder.encode(frames[1]), embeddings[[1]])  # either row holds it
+    np.testing.assert_array_equal(encoder.encode(next_frames[0]), embeddings[[1]])
+    # The same picture with two different embeddings is not a cache of one encoder.
+    with pytest.raises(ValueError, match="same picture with different embeddings"):
+        evaluation.CachedEncoder(frames, next_frames, np.array([[0, 0], [1, 1], [1, 1.5], [2, 2]], dtype=np.float32))
+
+
 def tiny_evaluation(tmp_path: Path) -> tuple[Path, Path]:
     """A collected dataset with a cache of made-up features, and a saved predictor for them."""
     data = datasets.collect(BoatEnv(), n_episodes=40, seed=0)

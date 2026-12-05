@@ -74,17 +74,28 @@ class CachedEncoder:
     The cache holds the frozen encoder's embeddings of the dataset's ``2N``
     frames in episode order: rows ``0..N-1`` are the source frames and rows
     ``N..2N-1`` the outcome frames. A frame is found by a digest of its bytes.
+    Pictures that repeat in the dataset (an episode may start where another one
+    ended) share one embedding; their rows are checked to agree.
     """
 
     def __init__(self, frames: np.ndarray, next_frames: np.ndarray, embeddings: np.ndarray):
         self._embeddings = np.asarray(embeddings)
+        if len(self._embeddings) != len(frames) + len(next_frames):
+            raise ValueError("the embedding cache and the dataset frames do not correspond")
         self._rows: dict[bytes, int] = {}
         for row, frame in enumerate(frames):
-            self._rows[self._digest(frame)] = row
+            self._remember(row, frame)
         for row, frame in enumerate(next_frames, start=len(frames)):
-            self._rows[self._digest(frame)] = row
-        if len(self._rows) != len(self._embeddings):
-            raise ValueError("the embedding cache and the dataset frames do not correspond")
+            self._remember(row, frame)
+
+    def _remember(self, row: int, frame: np.ndarray) -> None:
+        """Row ``row`` holds ``frame``; a picture seen before must carry the same embedding there."""
+        digest = self._digest(frame)
+        first = self._rows.get(digest)
+        if first is None:
+            self._rows[digest] = row
+        elif not np.array_equal(self._embeddings[first], self._embeddings[row]):
+            raise ValueError(f"rows {first} and {row} hold the same picture with different embeddings")
 
     @staticmethod
     def _digest(frame: np.ndarray) -> bytes:
