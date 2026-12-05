@@ -169,6 +169,51 @@ def fit_readout(
     return Readout(state)
 
 
+MODES = ("feature", "readout")
+
+
+def correction_terms(
+    predictor: "Predictor",
+    z_t: np.ndarray,
+    z_next: np.ndarray,
+    action: Action,
+    alt_action: Action,
+    mode: str = "readout",
+    batch_size: int = 512,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The three terms of the correction for ``(N, dim)`` embeddings and ``(N, A)`` actions.
+
+    The correction is ``outcome + alternative - factual`` in both modes. Which
+    space the terms live in is what sets the modes apart:
+
+    - ``mode="feature"`` (eq. 6): embeddings
+      ``(z_{t+1}, mu(z_t, a'), mu(z_t, a))``.
+    - ``mode="readout"`` (eq. 7): state estimates, each term read out on its own,
+      ``(pi(z_{t+1}), pi(mu(z_t, a')), pi(mu(z_t, a)))``.
+
+    ``hindsight.counterfactual`` is this function for one transition.
+    """
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+    z_t = np.asarray(z_t, dtype=np.float32)
+    action = np.asarray(action, dtype=np.float32)
+    alt_action = np.asarray(alt_action, dtype=np.float32)
+    if action.shape != alt_action.shape or len(action) != len(z_t):
+        raise ValueError("z_t, action and alt_action must hold the same number of events")
+
+    def predicted(query: np.ndarray) -> np.ndarray:
+        return np.concatenate([
+            predictor.mu(z_t[start:start + batch_size], query[start:start + batch_size])
+            for start in range(0, len(z_t), batch_size)
+        ])
+
+    factual = predicted(action)
+    alternative = predicted(alt_action)
+    if mode == "feature":
+        return z_next, alternative, factual
+    return predictor.readout(z_next), predictor.readout(alternative), predictor.readout(factual)
+
+
 def counterfactual(
     predictor: "Predictor",
     transition: "Transition",
@@ -198,5 +243,23 @@ def counterfactual(
     Returns:
         Feature embedding (``mode="feature"``) or physical-state estimate
         (``mode="readout"``).
+
+    Only the frames and the factual action of the transition are used; its
+    state labels are never read.
     """
-    raise NotImplementedError("skeleton: not implemented yet")
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+    frames = np.asarray(transition.frames)
+    if frames.ndim != 4:
+        raise ValueError("transition.frames must have shape (k, H, W, 3)")
+    action = np.asarray(transition.action, dtype=np.float32)
+    alt_action = np.asarray(alt_action, dtype=np.float32)
+    if action.shape != alt_action.shape:
+        raise ValueError(f"alt_action must have shape {action.shape}, got {alt_action.shape}")
+    # The source frame at time t is the last context frame.
+    z_t = predictor.encode(np.ascontiguousarray(frames[-1:]))[0]
+    z_next = predictor.encode(np.ascontiguousarray(transition.next_frame, dtype=np.uint8)[None])[0]
+    outcome, alternative, factual = correction_terms(
+        predictor, z_t[None], z_next[None], action[None], alt_action[None], mode
+    )
+    return (outcome + alternative - factual)[0]
