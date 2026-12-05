@@ -12,7 +12,10 @@ action contrast, and tells you where that reuse is valid.
 Read `AGENTS.md` first. In short: `bash scripts/setup_cpu.sh`, then run everything
 with `.venv/bin/python`. `.venv/bin/python -m hindsight.verify` is the gate and
 `.venv/bin/python -m pytest -q` the tests. `scripts/train_boat.py` trains the
-canonical predictor. Counterfactual outcomes are never used for training or model
+canonical predictor, `scripts/evaluate_factual_predictor.py` its factual accuracy
+and `scripts/evaluate_counterfactual.py` the counterfactual correction on the
+factual holdout (it reads the checkpoint and writes nothing to it).
+Counterfactual outcomes are never used for training or model
 selection; the factual holdout loss decides.
 
 ```python
@@ -26,9 +29,12 @@ rho = hindsight.diagnostics.estimate_rho(env)["rho"]  # where residual reuse is 
 
 ## Status
 
-Skeleton (v0.0.1). Implemented so far: the boat environment, factual dataset
-collection, the DINOv2-S encoder wrapper and the interaction-ratio estimator
-(`hindsight.diagnostics.estimate_rho`). The three public functions are declared
+v0.0.1. Implemented so far: the boat environment, factual dataset
+collection, the DINOv2-S encoder wrapper, the interaction-ratio estimator
+(`hindsight.diagnostics.estimate_rho`), factual predictor training
+(`hindsight.fit_predictor`), the counterfactual correction (`hindsight.counterfactual`,
+eq. 6 and eq. 7) and its metrics (`hindsight.metrics.counterfactual_r2`).
+`hindsight.hindsight_plan` and `hindsight.diagnostics.shuffle_test` are declared
 with their contracts and raise `NotImplementedError`.
 
 ## Install (CPU)
