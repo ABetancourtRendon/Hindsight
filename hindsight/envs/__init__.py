@@ -17,6 +17,9 @@ class CounterfactualEnv(Protocol):
     one action and returns the outcome frame. ``snapshot`` and ``restore``
     replay the same source state under the same realized disturbance, which is
     what paired rollouts need (rho estimation, counterfactual ground truth).
+    ``reset(options={"state": s})`` starts from state ``s`` and draws a fresh
+    disturbance, which is how paired rollouts vary the disturbance under a
+    fixed source state.
     """
 
     observation_space: "Box"

@@ -7,6 +7,17 @@ action would have done under the disturbance that actually occurred. `hindsight`
 answers it by reusing the observed outcome and swapping in the world model's
 action contrast, and tells you where that reuse is valid.
 
+## For agents
+
+Read `AGENTS.md` first. In short: `bash scripts/setup_cpu.sh`, then run everything
+with `.venv/bin/python`. `.venv/bin/python -m hindsight.verify` is the gate and
+`.venv/bin/python -m pytest -q` the tests. `scripts/train_boat.py` trains the
+canonical predictor, `scripts/evaluate_factual_predictor.py` its factual accuracy
+and `scripts/evaluate_counterfactual.py` the counterfactual correction on the
+factual holdout (it reads the checkpoint and writes nothing to it).
+Counterfactual outcomes are never used for training or model
+selection; the factual holdout loss decides.
+
 ```python
 import hindsight
 
@@ -18,8 +29,13 @@ rho = hindsight.diagnostics.estimate_rho(env)["rho"]  # where residual reuse is 
 
 ## Status
 
-Skeleton (v0.0.1). The three public functions are declared with their contracts
-and raise `NotImplementedError`.
+v0.1.0. Implemented so far: the boat environment, factual dataset
+collection, the DINOv2-S encoder wrapper, the interaction-ratio estimator
+(`hindsight.diagnostics.estimate_rho`), factual predictor training
+(`hindsight.fit_predictor`), the counterfactual correction (`hindsight.counterfactual`,
+eq. 6 and eq. 7) and its metrics (`hindsight.metrics.counterfactual_r2`).
+`hindsight.hindsight_plan` and `hindsight.diagnostics.shuffle_test` are declared
+with their contracts and raise `NotImplementedError`.
 
 ## Install (CPU)
 
@@ -50,6 +66,7 @@ variable for that one command and is never stored in a file or a remote URL.
 hindsight/            the SDK
   envs/boat.py        boat in a hidden current
   envs/reach.py       2D reaching arm
+  dataset.py          factual episode collection and storage
   encoders.py         frozen encoder wrappers (DINOv2-S first)
   predictor.py        JEPA predictor: architecture + training loop
   counterfactual.py   eq. 6 and eq. 7 + readout fitting
