@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .metrics import score_events
+
 if TYPE_CHECKING:
     from .envs import CounterfactualEnv
     from .predictor import Predictor, Transition
@@ -153,6 +155,17 @@ def shuffle_test(
     accuracy must collapse under the shuffled pairing; if it does not, the
     model is cheating.
 
+    The correction is scored by ``hindsight.metrics.score_events`` in
+    ``mode="readout"``. ``r2_true`` is the R2 of the correction on the true
+    pairing and ``r2_shuffled`` the R2 pooled over the ``n_shuffles``
+    re-pairings, each of which gives every event another event's outcome.
+    With ``0`` re-pairings ``r2_shuffled`` is ``None``.
+
     Returns keys: ``r2_true``, ``r2_shuffled``, ``n_shuffles``.
     """
-    raise NotImplementedError("skeleton: not implemented yet")
+    scored = score_events(predictor, transitions, alt_actions, outcomes, n_shuffles=n_shuffles, seed=seed)
+    return {
+        "r2_true": scored["r2"]["counterfactual"],
+        "r2_shuffled": scored["shuffled_outcomes"],
+        "n_shuffles": n_shuffles,
+    }

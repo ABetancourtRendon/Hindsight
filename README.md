@@ -15,6 +15,9 @@ with `.venv/bin/python`. `.venv/bin/python -m hindsight.verify` is the gate and
 canonical predictor, `scripts/evaluate_factual_predictor.py` its factual accuracy
 and `scripts/evaluate_counterfactual.py` the counterfactual correction on the
 factual holdout (it reads the checkpoint and writes nothing to it).
+`scripts/evaluate_planning.py` plans towards reachable goals with
+`hindsight.hindsight_plan`, with the world model alone and with a re-paired
+outcome as baselines, and scores the actions in the simulator.
 Counterfactual outcomes are never used for training or model
 selection; the factual holdout loss decides.
 
@@ -33,9 +36,11 @@ v0.1.0. Implemented so far: the boat environment, factual dataset
 collection, the DINOv2-S encoder wrapper, the interaction-ratio estimator
 (`hindsight.diagnostics.estimate_rho`), factual predictor training
 (`hindsight.fit_predictor`), the counterfactual correction (`hindsight.counterfactual`,
-eq. 6 and eq. 7) and its metrics (`hindsight.metrics.counterfactual_r2`).
-`hindsight.hindsight_plan` and `hindsight.diagnostics.shuffle_test` are declared
-with their contracts and raise `NotImplementedError`.
+eq. 6 and eq. 7) and its metrics (`hindsight.metrics.counterfactual_r2`), hindsight
+planning (`hindsight.hindsight_plan`, a cross-entropy search scored by eq. 7) and the
+shuffle test (`hindsight.diagnostics.shuffle_test`).
+`hindsight.diagnostics.diagnose` and the reaching env are declared with their
+contracts and raise `NotImplementedError`.
 
 ## Install (CPU)
 
