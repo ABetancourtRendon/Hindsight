@@ -43,7 +43,7 @@ def test_public_api_imports_without_torch(hindsight_without_torch):
     assert hindsight.__all__ == PUBLIC_API
     for name in PUBLIC_API:
         assert callable(getattr(hindsight, name)), name
-    assert hindsight.__version__ == "0.0.1"
+    assert hindsight.__version__ == "0.1.0"
     assert not any(_is_torch(k) for k in sys.modules)
 
 

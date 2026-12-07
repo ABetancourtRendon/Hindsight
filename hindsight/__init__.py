@@ -16,4 +16,4 @@ from .planning import hindsight_plan
 from .predictor import fit_predictor
 
 __all__ = ["fit_predictor", "counterfactual", "hindsight_plan"]
-__version__ = "0.0.1"
+__version__ = "0.1.0"

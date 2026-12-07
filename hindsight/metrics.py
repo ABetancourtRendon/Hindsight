@@ -190,12 +190,19 @@ def counterfactual_r2(
         mode: passed to ``hindsight.counterfactual``. In ``mode="feature"``
             the embedding of eq. 6 is read out with ``pi`` before it is scored,
             so every estimate is a state.
-        oracle: ``(N, S)`` predictions of the oracle predictor without the
-            outcome: the simulator started from the true source state with the
-            disturbance replaced by its mean. The metrics have no simulator, so
-            the caller supplies these; without them ``relative_risk`` is ``None``.
-        n_shuffles: number of random re-pairings behind ``shuffled_outcomes``.
-        seed: seeds the re-pairings.
+        oracle: optional, keyword-only, default ``None``; ``(N, S)``. The
+            predictions of the oracle predictor without the outcome: the
+            simulator started from the true source state with the disturbance
+            replaced by its mean. The metrics have no simulator, so the caller
+            supplies these. Without them ``relative_risk`` is ``None``.
+        n_shuffles: optional, keyword-only, default 20. The number of random
+            re-pairings behind ``shuffled_outcomes``. Each re-pairing is a
+            permutation of the events without a fixed point, so no event keeps
+            its own outcome. ``0`` skips the test and ``shuffled_outcomes`` is
+            ``None``.
+        seed: optional, keyword-only, default 0. The seed of the generator that
+            draws the re-pairings; the same seed draws the same re-pairings. It
+            has no effect on the other keys.
 
     Returns keys (each a scalar R2 unless noted):
         counterfactual: the correction under test.

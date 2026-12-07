@@ -29,7 +29,7 @@ rho = hindsight.diagnostics.estimate_rho(env)["rho"]  # where residual reuse is 
 
 ## Status
 
-v0.0.1. Implemented so far: the boat environment, factual dataset
+v0.1.0. Implemented so far: the boat environment, factual dataset
 collection, the DINOv2-S encoder wrapper, the interaction-ratio estimator
 (`hindsight.diagnostics.estimate_rho`), factual predictor training
 (`hindsight.fit_predictor`), the counterfactual correction (`hindsight.counterfactual`,
