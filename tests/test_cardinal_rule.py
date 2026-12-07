@@ -39,8 +39,11 @@ def test_no_package_module_reads_the_disturbances_array():
     assert readers(PACKAGE) <= {"hindsight/dataset.py"}
 
 
-def test_the_only_scripts_that_read_the_array_are_the_dataset_report_and_the_evaluation():
+def test_the_only_scripts_that_read_the_array_are_the_dataset_report_and_the_evaluations():
     # collect_boat.py reports the sample mean of the realized disturbances next to the
     # dataset it wrote; nothing reads that report. evaluate_counterfactual.py computes
-    # the ground truth of the evaluation events.
-    assert readers(SCRIPTS) == {"scripts/collect_boat.py", "scripts/evaluate_counterfactual.py"}
+    # the ground truth of its events. evaluate_planning.py makes the goals and scores
+    # the planned actions in the simulator.
+    assert readers(SCRIPTS) == {
+        "scripts/collect_boat.py", "scripts/evaluate_counterfactual.py", "scripts/evaluate_planning.py"
+    }
