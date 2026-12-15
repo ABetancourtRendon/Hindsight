@@ -43,7 +43,20 @@ def test_the_only_scripts_that_read_the_array_are_the_dataset_report_and_the_eva
     # collect_boat.py reports the sample mean of the realized disturbances next to the
     # dataset it wrote; nothing reads that report. evaluate_counterfactual.py computes
     # the ground truth of its events. evaluate_planning.py makes the goals and scores
-    # the planned actions in the simulator.
+    # the planned actions in the simulator. analyze_counterfactual.py takes the events
+    # of evaluate_counterfactual.py apart, one by one. evaluate_readout_sweep.py gets
+    # the same events through analyze_counterfactual.build_events and scores every
+    # readout of the capacity sweep on them, after the selection is on disk.
     assert readers(SCRIPTS) == {
-        "scripts/collect_boat.py", "scripts/evaluate_counterfactual.py", "scripts/evaluate_planning.py"
+        "scripts/analyze_counterfactual.py", "scripts/collect_boat.py", "scripts/evaluate_counterfactual.py",
+        "scripts/evaluate_planning.py"
     }
+
+
+def test_the_readout_sweep_selects_on_factual_data_only():
+    # The scan above sees a direct read only. The sweep that fits and selects readouts
+    # must not reach the ground truth through another script either: it builds no
+    # alternative action and scores no counterfactual outcome.
+    text = (SCRIPTS / "sweep_readout.py").read_text()
+    for forbidden in ("disturbances", "build_events", "sample_alt_actions", "score_events", "counterfactual_r2", "oracles"):
+        assert forbidden not in text
