@@ -64,9 +64,13 @@ CANDIDATES_FILE = ROOT / "data" / "logs" / "sweep_readout_candidates.pt"
 SWEEP_DIR = ROOT / "data" / "checkpoints" / "boat_n2000_seed0_k1_readout_sweep"
 DELIVERED = {"hidden": (512, 256), "epochs": 300}
 EXTRA_FRAMES = 20000
-HIDDEN_WIDTHS = ((), (64,), (128, 64), (256, 128), (512, 256), (1024, 512))
-GRID = tuple({"hidden": hidden, "epochs": 300} for hidden in HIDDEN_WIDTHS) + (
-    {"hidden": (256, 128), "epochs": 1000}, {"hidden": (512, 256), "epochs": 1000}, {"hidden": (1024, 512), "epochs": 1000},
+HIDDEN_WIDTHS = ((), (32,), (64,), (128, 64), (256, 128), (512, 256), (1024, 512))
+LONGER_RUNS = ((64,), (128, 64), (256, 128), (512, 256))  # also fitted for 1000 passes
+# Decided before the first fit, from the pass timing only (0.69 s per pass for the delivered
+# configuration): the narrow readouts are the cheap ones and the plausible near-linear
+# candidates, so they also get the longer training; the widest network gets one run.
+GRID = tuple({"hidden": hidden, "epochs": 300} for hidden in HIDDEN_WIDTHS) + tuple(
+    {"hidden": hidden, "epochs": 1000} for hidden in LONGER_RUNS
 )
 CALIBRATION_LIMIT_PX = evaluation.CRITERIA["target"]["calibration_error_px_max"]
 
