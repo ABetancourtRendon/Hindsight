@@ -5,7 +5,7 @@ in the same push that completes it, and stop. Never re-open a checked phase.
 
 - [x] PHASE 1 environment + gates (verify 5/5, pytest 112 passed / 1 skipped)
 - [x] PHASE 2 readout sweep + eq.7 decision + diagnostics gate
-- [ ] PHASE 3 planning evaluation + cardinal audit
+- [x] PHASE 3 planning evaluation + cardinal audit
 - [ ] PHASE 4 release (1.0.0, merge, tag, GitHub Release, final REPORT)
 
 Log (append one line per completed phase: date, phase, pushed SHA):
@@ -32,3 +32,21 @@ Log (append one line per completed phase: date, phase, pushed SHA):
   sweep_readout_selection, evaluate_readout_sweep, evaluate_counterfactual,
   evaluate_counterfactual_adopted, evaluate_counterfactual_readout_sweep_rule_a/_rule_b,
   analyze_counterfactual (in data/logs/, regenerable).
+- 2026-12-18 PHASE 3 done on feat/boat-env (sandbox rebuilt from origin first: clone
+  + setup_cpu.sh + collect_boat 2000 seed 0 + DINOv2-S cache + full train_boat
+  rerun — best_step 1000, best_holdout_loss 0.0274983719 bit-exact vs audit, stopped
+  by patience at 6000 steps, best.pt sha256 19f0a0a2…566b). evaluate_planning.py
+  under the frozen protocol of 8f17de3: 400/400 events, no subset fallback (126 ms
+  per run, 463 s total, cap 1800 s); hindsight 10.23 px mean vs no_outcome 25.04 px
+  -> mean-distance improvement 0.5915 (median 0.6447); success@5px 0.250 vs 0.033,
+  success@10px 0.545 vs 0.110; shuffled-outcome control 39.28 px (all 5 re-pairings
+  worse than no_outcome — the eq.7 outcome signal is real); anchors: optimal action
+  0 px by construction, mean-dynamics aim 22.01 px. Criteria: ship-blocking PASS
+  (all checks incl. shuffled_mean >= 0.9 x no_outcome and checkpoint sha unchanged),
+  target PASS (0.5915 >= 0.35, 0.250/0.033 ≈ 7.7x >= 2x), stretch improvement
+  0.5915 vs 0.60 missed by 0.0085 (success@10px 0.545 >= 0.40 half passes). Beat the
+  preregistered strategist forecast (45-55 % improvement, 13 % success@5px) on both
+  axes: 59.15 % and 25.0 %. Full result: data/logs/evaluate_planning.json; distilled
+  official record pushed to results/evaluate_planning_summary.json (commit 6c2390b).
+  Cardinal audit: tests/test_cardinal_rule.py 3 passed — no counterfactual leakage in
+  sweep or planning; no protocol changes of any kind.
