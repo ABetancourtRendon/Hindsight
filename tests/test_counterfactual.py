@@ -6,7 +6,7 @@ import pytest
 import torch
 
 import hindsight
-from hindsight.counterfactual import correction_terms, fit_readout
+from hindsight.counterfactual import Readout, correction_terms, fit_readout
 from hindsight.predictor import Predictor, PredictorConfig, Transition, _predictor_class
 
 FRAME_SCALE = 80.0  # a frame holds an embedding as uint8: pixel value = 80 * coordinate
@@ -139,6 +139,29 @@ def real_transition(z_t: np.ndarray, action: np.ndarray, z_next: np.ndarray) -> 
     return Transition(
         frames=frame(z_t)[None, None, None, :], action=np.asarray(action, dtype=np.float32), next_frame=frame(z_next)[None, None, :]
     )
+
+
+@pytest.mark.parametrize("hidden", [(), (64,), (256, 128, 64)])
+def test_a_readout_keeps_its_hidden_widths(hidden):
+    rng = np.random.default_rng(0)
+    x, y = rng.normal(size=(200, 16)).astype(np.float32), rng.normal(size=(200, 2)).astype(np.float32)
+    readout = fit_readout(x, y, epochs=2, hidden=hidden)
+    assert readout.state["hidden"] == hidden
+    assert [type(layer).__name__ for layer in readout._load()][::2] == ["Linear"] * (len(hidden) + 1)
+    restored = Readout(readout.to_state())
+    np.testing.assert_array_equal(restored(x), readout(x))
+
+
+def test_a_readout_state_without_hidden_widths_is_the_default_network():
+    # checkpoints written before the widths were stored
+    rng = np.random.default_rng(0)
+    x, y = rng.normal(size=(200, 16)).astype(np.float32), rng.normal(size=(200, 2)).astype(np.float32)
+    readout = fit_readout(x, y, epochs=2)
+    state = readout.to_state()
+    del state["hidden"]
+    restored = Readout(state)
+    assert [layer.out_features for layer in restored._load() if isinstance(layer, torch.nn.Linear)] == [512, 256, 2]
+    np.testing.assert_array_equal(restored(x), readout(x))
 
 
 @pytest.mark.parametrize("mode, width", [("feature", 8), ("readout", 2)])

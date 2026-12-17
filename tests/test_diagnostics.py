@@ -4,8 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from hindsight.diagnostics import estimate_rho
+from hindsight import metrics as metrics_module
+from hindsight.diagnostics import estimate_rho, shuffle_test
 from hindsight.envs.boat import BoatConfig, BoatEnv
+from test_counterfactual import SyntheticPredictor, transition
 
 FAULT = (0.0, 1.0)  # motor gain drawn uniformly in [0, 1]
 
@@ -45,3 +47,48 @@ def test_rho_does_not_depend_on_the_scale_of_the_coordinates():
 def test_at_least_two_disturbance_draws_are_required():
     with pytest.raises(ValueError):
         estimate_rho(BoatEnv(), n_events=2, n_repeats=1)
+
+
+def exact_world_events(n_events: int = 40, seed: int = 0):
+    """Events of an exact world, ``z_next = z_t + a + d``: the correction recovers every outcome."""
+    rng = np.random.default_rng(seed)
+    sources = rng.uniform(1.0, 2.0, size=(n_events, 2))
+    factual = rng.uniform(-0.5, 0.5, size=(n_events, 2))
+    alt = rng.uniform(-0.5, 0.5, size=(n_events, 2))
+    disturbances = rng.uniform(-0.3, 0.3, size=(n_events, 2))
+    transitions = [transition(z, a, z + a + d) for z, a, d in zip(sources, factual, disturbances)]
+    return transitions, alt, sources + alt + disturbances
+
+
+def test_shuffle_test_is_a_wrapper_over_the_re_pairing_of_the_metrics(monkeypatch):
+    transitions, alt, outcomes = exact_world_events()
+    calls = []
+    re_pairings = metrics_module._re_pairings
+
+    def spy(n_events, n_shuffles, seed):
+        calls.append((n_events, n_shuffles, seed))
+        return re_pairings(n_events, n_shuffles, seed)
+
+    monkeypatch.setattr(metrics_module, "_re_pairings", spy)
+    report = shuffle_test(SyntheticPredictor(scale=1.0), transitions, alt, outcomes, n_shuffles=5, seed=3)
+    assert calls == [(40, 5, 3)]  # the existing re-pairing logic, with the arguments passed on
+    assert set(report) == {"r2_true", "r2_shuffled", "n_shuffles"} and report["n_shuffles"] == 5
+    reference = metrics_module.counterfactual_r2(
+        SyntheticPredictor(scale=1.0), transitions, alt, outcomes, n_shuffles=5, seed=3
+    )
+    assert report["r2_true"] == reference["counterfactual"]
+    assert report["r2_shuffled"] == reference["shuffled_outcomes"]
+
+
+def test_shuffle_test_keeps_the_true_pairing_and_collapses_under_a_shuffled_one():
+    transitions, alt, outcomes = exact_world_events()
+    report = shuffle_test(SyntheticPredictor(scale=1.0), transitions, alt, outcomes)
+    assert report["r2_true"] > 0.99  # the exact world, up to the rounding of a frame
+    assert report["r2_shuffled"] < 0.0  # another event's outcome is no use: worse than the mean
+    assert report["n_shuffles"] == 20  # the default
+
+
+def test_shuffle_test_skips_the_re_pairings_when_asked():
+    transitions, alt, outcomes = exact_world_events()
+    report = shuffle_test(SyntheticPredictor(scale=1.0), transitions, alt, outcomes, n_shuffles=0)
+    assert report == {"r2_true": pytest.approx(1.0, abs=1e-3), "r2_shuffled": None, "n_shuffles": 0}
