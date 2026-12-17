@@ -10,3 +10,4 @@ in the same push that completes it, and stop. Never re-open a checked phase.
 
 Log (append one line per completed phase: date, phase, pushed SHA):
 - 2026-12-18 WORKORDER.md + STATUS.md added on feat/boat-env
+- 2026-12-18 project documentation archive added on main (docs/)

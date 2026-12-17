@@ -42,11 +42,12 @@ git config credential.helper '!f() { printf "username=x-access-token\npassword=%
   Open / Next steps / Verification / Changed files / "Prompt instructions not implemented".
 
 ## Verified origin state (2026-12-18)
-`main` = 455b55b. `feat/boat-env` holds all Task 5 code through f3bab99: full SDK,
-14 test files (incl. test_cardinal_rule.py, test_evaluate_planning.py), scripts incl.
-train_boat, collect_boat, evaluate_factual_predictor, evaluate_counterfactual,
-evaluate_planning (frozen protocol, 8f17de3), sweep_readout + evaluate_readout_sweep
-(fa823f0, f3bab99), probe_blur_embedding, setup_cpu.sh.
+`main` = 455b55b + docs archive commits (docs/). `feat/boat-env` holds all Task 5 code
+through f3bab99 + WORKORDER/STATUS docs: full SDK, 14 test files (incl.
+test_cardinal_rule.py, test_evaluate_planning.py), scripts incl. train_boat,
+collect_boat, evaluate_factual_predictor, evaluate_counterfactual, evaluate_planning
+(frozen protocol, 8f17de3), sweep_readout + evaluate_readout_sweep (fa823f0, f3bab99),
+probe_blur_embedding, setup_cpu.sh.
 Audit targets to reproduce or beat (never tune towards): pytest 112 passed/1 skipped;
 verify PASS 4/5 (encoder_smoke SKIP: HF cache missing); predictor timing 215.7 ms
 (limit 1000); boat_rho 1.5e-31 / 0.153; holdout loss 0.02749837; calibration 0.792 px;
@@ -84,6 +85,7 @@ leakage in the sweep or the planning. Update STATUS.md, push.
 
 ## PHASE 4 — release
 Bump pyproject to 1.0.0; README Status -> v1.0.0 with the final numbers (note pushes
-follow this file's push discipline). Merge feat/boat-env -> main (ff). Tag v1.0.0, push
-the tag. Create the GitHub Release "v1.0.0" (notes = final REPORT summary). Final REPORT.
-Update STATUS.md all done, push.
+follow this file's push discipline). Merge feat/boat-env -> main (a merge commit is
+fine; main also carries the docs/ archive - preserve it, do not delete it). Tag v1.0.0,
+push the tag. Create the GitHub Release "v1.0.0" (notes = final REPORT summary). Final
+REPORT. Update STATUS.md all done, push.
