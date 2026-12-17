@@ -6,7 +6,7 @@ in the same push that completes it, and stop. Never re-open a checked phase.
 - [x] PHASE 1 environment + gates (verify 5/5, pytest 112 passed / 1 skipped)
 - [x] PHASE 2 readout sweep + eq.7 decision + diagnostics gate
 - [x] PHASE 3 planning evaluation + cardinal audit
-- [ ] PHASE 4 release (1.0.0, merge, tag, GitHub Release, final REPORT)
+- [x] PHASE 4 release (1.0.0, merge, tag, GitHub Release, final REPORT)
 
 Log (append one line per completed phase: date, phase, pushed SHA):
 - 2026-12-18 WORKORDER.md + STATUS.md added on feat/boat-env
@@ -50,3 +50,13 @@ Log (append one line per completed phase: date, phase, pushed SHA):
   official record pushed to results/evaluate_planning_summary.json (commit 6c2390b).
   Cardinal audit: tests/test_cardinal_rule.py 3 passed — no counterfactual leakage in
   sweep or planning; no protocol changes of any kind.
+- 2026-12-18 PHASE 4 done: release commit 1286501 on feat/boat-env — pyproject
+  0.1.0 -> 1.0.0; README Status -> v1.0.0 with the final numbers; Publish section
+  now states the per-phase push discipline (owner instruction 2026-12-16).
+  PR #1 (13 commits, 18 files, +2710/-30) merged to main as merge commit b4d1d33:
+  merge clean, docs/ archive preserved, results/ + full Task 5 code now on main,
+  pyproject version = 1.0.0 verified on main after merge. Agent-executable scope
+  of all four phases COMPLETE. One owner step remains, token-gated by design
+  (GITHUB_TOKEN never enters the sandbox): tag v1.0.0 on main (b4d1d33) and
+  create the GitHub Release — exact one-liner in the final REPORT. v1.0.0 =
+  merge commit b4d1d33.
