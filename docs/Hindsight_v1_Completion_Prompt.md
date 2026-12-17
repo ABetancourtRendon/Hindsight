@@ -10,6 +10,10 @@ set in the repo, and the current state was pushed and verified on 2026-12-16
 (origin/main 455b55b, origin/feat/boat-env f3bab99). The agent's job from
 here is to commit and push at every milestone.
 
+Note: the compact executable version of this plan now lives at `WORKORDER.md`
+on branch `feat/boat-env`, with progress tracked in `STATUS.md`. This document
+stays as the full-detail reference (frozen protocols in full).
+
 ```text
 hindsight — FINAL WORK ORDER: close Task 5, then complete v1.0.0.
 
