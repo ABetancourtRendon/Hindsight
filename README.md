@@ -28,6 +28,24 @@ Concretely, this repository is a complete, reproducible evaluation stack:
 - **preregistered gates and an anti-leakage audit** enforcing one rule: the
   counterfactual outcome is evaluated, never trained on.
 
+## The Console — the tangible product
+
+A Claude-style chat app that makes this stack usable without writing any code
+lives in [`apps/console`](apps/console): ask in plain English, and a faithful
+TypeScript port of the boat world, the eq. 6 / eq. 7 correction, the rho and
+shuffle diagnostics and CEM planning runs **entirely in your browser** —
+seeded, reproducible, and honest about its own limits.
+
+- **Deploy on Vercel (free, one setting):** import this repo at
+  [vercel.com/new](https://vercel.com/new), set **Root Directory** to
+  `apps/console`, deploy — no environment variables needed. Full steps in
+  [`apps/console/README.md`](apps/console/README.md).
+- **Install on your PC:** the Console is an installable PWA (standalone window,
+  works offline), or run it from source with `npm install && npm run build &&
+  npm start` — see the Install page in the app.
+- **Privacy by construction:** no server-side computation, no database, no
+  telemetry — sessions live in your browser's local storage only.
+
 ## What we achieved in v1.0.0
 
 All numbers are frozen-seed, preregistered, and audit-reproduced (or beaten) —
@@ -150,6 +168,9 @@ remote URL.
 ## Layout
 
 ```
+apps/
+  console/            the Console — Claude-style chat product (Next.js;
+                      the whole audit engine runs in the browser)
 hindsight/            the SDK
   envs/boat.py        boat in a hidden current
   envs/reach.py       2D reaching arm
