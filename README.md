@@ -1,11 +1,69 @@
 # hindsight
 
-The counterfactual layer for world models.
+**The counterfactual layer for world models.**
 
-A world model trained on factual transitions alone cannot say what a *different*
-action would have done under the disturbance that actually occurred. `hindsight`
-answers it by reusing the observed outcome and swapping in the world model's
-action contrast, and tells you where that reuse is valid.
+v1.0.0 · released · CPU-only · MIT License
+
+## What is this?
+
+A world model is trained only on what actually happened — factual transitions.
+That means, by construction, it cannot say what a *different* action would have
+done under the disturbance that actually occurred. `hindsight` answers that
+question: it reuses the observed outcome and swaps in the world model's own
+action contrast — the eq. 6 / eq. 7 counterfactual correction of *Counterfactual
+World Models: JEPAs That Reason About "What If"* (arXiv:2611.24778) — and,
+critically, it tells you *where* that reuse is valid instead of silently
+guessing.
+
+Concretely, this repository is a complete, reproducible evaluation stack:
+
+- a **boat simulator** navigating a hidden ocean current (the "disturbance");
+- a **frozen DINOv2-S visual encoder** and a **JEPA predictor** trained on
+  factual episodes only;
+- the **counterfactual correction** (eq. 6 + eq. 7), with its readout fitted on
+  factual frames only;
+- **hindsight planning**: cross-entropy search scored by the eq. 7 contrast;
+- **diagnostics** (`estimate_rho`, shuffle test) that measure where outcome
+  reuse is valid, against information-limit baselines;
+- **preregistered gates and an anti-leakage audit** enforcing one rule: the
+  counterfactual outcome is evaluated, never trained on.
+
+## What we achieved in v1.0.0
+
+All numbers are frozen-seed, preregistered, and audit-reproduced (or beaten) —
+never tuned towards.
+
+| Question | Result | Criterion |
+| --- | --- | --- |
+| Does the predictor model the world? | factual holdout loss **0.02749837** (bit-exact vs audit); readout calibration 0.792 px joint | reproduce the independent audit — yes, exactly |
+| Can it answer "what if"? | eq. 7 joint R2 **0.9585**; relative risk 0.1284; shuffled-outcome control R2 <= -0.55 | preregistered target R2 >= 0.95 → **REACHED** (rule B (i)) |
+| Does it help decisions, not just predictions? | hindsight planning mean goal distance **10.23 px vs 25.04 px** for the world model alone → improvement **0.5915** (median 0.6447); success@5px **25.0 % vs 3.3 %**; success@10px **54.5 % vs 11.0 %** | ship-blocking + target criteria → **PASS**; beat the preregistered forecast (45-55 % improvement, 13 % success@5px) on both axes |
+| Is the outcome signal real? | shuffled-outcome control degrades to 39.28 px; all 5 re-pairings worse than no outcome | the control must fail → it does |
+| Where is reuse valid? | diagnostics gate **4.2908 px/axis** at RR <= 0.05, information-limited (64-PC decoder floor 4.33 px/axis) | matches audit |
+| Is anything leaking? | cardinal rule: counterfactual outcomes never used for training, model selection or gate-keeping; `tests/test_cardinal_rule.py` passing at every phase | anti-leakage audit |
+| Gates and tests | `hindsight.verify` PASS 5/5 (predictor timing 213.4 ms vs 1000 ms limit); pytest **113 passed / 0 skipped** | required for release |
+
+## What this is useful for
+
+- **Auditing a world model before you rely on it.** Model-based agents and
+  controllers are trusted to simulate actions they never took. This stack
+  measures — with controls — whether the model's latent state actually contains
+  enough information to answer those counterfactual questions, before deployment
+  rather than after failure.
+- **A template for evaluating counterfactual claims.** Preregistered criteria,
+  frozen seeds, shuffled-outcome controls and information-limit baselines are
+  all in the repo, so the same protocol can judge any world model, not just
+  this one.
+- **A reference implementation** of the eq. 6 / eq. 7 correction and
+  outcome-conditioned hindsight planning for JEPA-style world models, running
+  on CPU only.
+- **Knowing when *not* to trust the answer.** The `rho` estimator and the
+  shuffle test tell you where residual reuse is valid — i.e., when a
+  counterfactual answer is trustworthy and when you must collect new data
+  instead.
+- **A starting point to extend.** The declared-but-not-implemented pieces
+  (`hindsight.diagnostics.diagnose`, the reaching arm `envs/reach.py`) are the
+  natural next milestones.
 
 ## For agents
 
