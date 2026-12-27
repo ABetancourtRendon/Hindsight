@@ -4,6 +4,8 @@
 
 v1.0.0 · released · CPU-only · MIT License
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FABetancourtRendon%2FHindsight&root-directory=apps%2Fconsole)
+
 ## What is this?
 
 A world model is trained only on what actually happened — factual transitions.
@@ -37,9 +39,15 @@ shuffle diagnostics and CEM planning runs **entirely in your browser** —
 seeded, reproducible, and honest about its own limits.
 
 - **Deploy on Vercel (free, one setting):** import this repo at
-  [vercel.com/new](https://vercel.com/new), set **Root Directory** to
-  `apps/console`, deploy — no environment variables needed. Full steps in
+  [vercel.com/new](https://vercel.com/new) and set **Root Directory** to
+  `apps/console` — no environment variables needed — or use the one-click
+  deploy button at the top of this file. Full steps in
   [`apps/console/README.md`](apps/console/README.md).
+  **Important:** deploying the repository *root* fails by design — the root is
+  the Python research stack (no `requirements.txt`, no web entrypoint), not a
+  web app. If Vercel shows the **Python** preset or fails with
+  `PYTHON_ENTRYPOINT_NOT_FOUND`, the Root Directory is still `./` — switch it
+  to `apps/console` and redeploy.
 - **Install on your PC:** the Console is an installable PWA (standalone window,
   works offline), or run it from source with `npm install && npm run build &&
   npm start` — see the Install page in the app.
