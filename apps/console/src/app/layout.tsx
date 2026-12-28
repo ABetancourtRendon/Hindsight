@@ -14,15 +14,24 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1b1a19",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#3a3a3a" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
+// Applies the saved (or system) theme before first paint so there is no flash
+// of the wrong mode. Light = white background with black ink; dark = gray
+// background with white ink. Nothing else in the palette ever changes.
+const themeInit = `(function(){try{var t=localStorage.getItem("hindsight.theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","light");}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         {children}
         <ServiceWorkerRegister />
       </body>
