@@ -2,14 +2,15 @@
 
 // Renders one chat message: plain text or a rich result with narrative + cards + verdict.
 
+import { useId } from "react";
 import type { ChatMessage } from "@/lib/store";
 import type { BaselineResult, CounterfactualResult, FullAudit, PlanningResult, RhoResult, ShuffleResult } from "@/lib/engine/audit";
 import { BarCompare, Card, EpisodeMap, Metric, MetricGrid, RawTable, ScatterCF, Verdict } from "./Cards";
 
-const GOOD = "#7bb98d";
-const BAD = "#e2725b";
-const WARN = "#dfb054";
-const ACCENT = "#d97757";
+// Monochrome palette: all chart ink comes from CSS variables in globals.css,
+// so charts invert cleanly between light and dark mode.
+const BAR_PLAIN = "var(--bar-plain)";
+const BAR_GOOD = "var(--bar-good)";
 
 export function ResultView({ payload }: { payload: NonNullable<ChatMessage["result"]> }) {
   if (payload.type === "baseline") return <BaselineView data={payload.data} />;
@@ -63,8 +64,8 @@ function CounterfactualView({ data }: { data: CounterfactualResult }) {
             unit="px"
             max={Math.max(data.naivePx, data.correctedPx) * 1.15}
             rows={[
-              { label: "Plain model", value: data.naivePx, color: BAD },
-              { label: "Hindsight-corrected", value: data.correctedPx, color: GOOD },
+              { label: "Plain model", value: data.naivePx, color: BAR_PLAIN },
+              { label: "Hindsight-corrected", value: data.correctedPx, color: BAR_GOOD },
             ]}
           />
         </div>
@@ -109,6 +110,7 @@ function CounterfactualView({ data }: { data: CounterfactualResult }) {
 }
 
 function DiagnosticsView({ rho, shuffle }: { rho: RhoResult; shuffle: ShuffleResult }) {
+  const hatchId = useId().replace(/:/g, "");
   const rhoTone = rho.verdict === "strong" || rho.verdict === "ok" ? "pass" : rho.verdict === "risky" ? "warn" : "fail";
   const gaugeMax = Math.max(1.2, rho.rho * 1.1);
   const gx = (v: number) => 20 + (Math.min(v, gaugeMax) / gaugeMax) * 220;
@@ -117,19 +119,24 @@ function DiagnosticsView({ rho, shuffle }: { rho: RhoResult; shuffle: ShuffleRes
       <Card title="Diagnostics — can you trust the what-if answers here?">
         <div className="chart-box" style={{ marginBottom: 12 }}>
           <svg width="100%" viewBox="0 0 260 74" role="img" aria-label="Trust gauge for rho">
-            <rect x={gx(0)} y="18" width={gx(1) - gx(0)} height="14" rx="4" fill={GOOD} opacity="0.25" />
-            <rect x={gx(1)} y="18" width={gx(gaugeMax) - gx(1)} height="14" rx="4" fill={BAD} opacity="0.3" />
-            <line x1={gx(1)} y1="14" x2={gx(1)} y2="36" stroke="#ece7dc" strokeWidth="1.5" />
-            <circle cx={gx(rho.rho)} cy="25" r="7" fill={rhoTone === "pass" ? GOOD : rhoTone === "warn" ? WARN : BAD} />
-            <text x={gx(0)} y="60" fill="#8a8478" fontSize="10">0 — fully trustworthy</text>
-            <text x={gx(1) + 4} y="60" fill="#8a8478" fontSize="10">1 — not safe</text>
-            <text x={Math.min(200, gx(rho.rho) + 10)} y="29" fill="#ece7dc" fontSize="11" fontFamily="var(--mono)">
+            <defs>
+              <pattern id={`${hatchId}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="var(--dim)" strokeWidth="1.6" opacity="0.55" />
+              </pattern>
+            </defs>
+            <rect x={gx(0)} y="18" width={gx(1) - gx(0)} height="14" rx="4" fill="var(--panel-3)" />
+            <rect x={gx(1)} y="18" width={gx(gaugeMax) - gx(1)} height="14" rx="4" fill={`url(#${hatchId}-hatch)`} />
+            <line x1={gx(1)} y1="14" x2={gx(1)} y2="36" stroke="var(--text)" strokeWidth="1.5" />
+            <circle cx={gx(rho.rho)} cy="25" r="7" fill="var(--text)" stroke="var(--bg)" strokeWidth="2" />
+            <text x={gx(0)} y="60" fill="var(--faint)" fontSize="10">0 — fully trustworthy</text>
+            <text x={gx(1) + 4} y="60" fill="var(--faint)" fontSize="10">1 — not safe</text>
+            <text x={Math.min(200, gx(rho.rho) + 10)} y="29" fill="var(--text)" fontSize="11" fontFamily="var(--mono)">
               rho {rho.rho.toFixed(2)}
             </text>
           </svg>
           <div className="chart-caption">
             The trust gauge: how much leaning on the observed outcome actually buys you, compared to the best answer that never
-            looks at it. Left of the white line = safe to use.
+            looks at it. Left of the marker line = safe to use.
           </div>
         </div>
         <div style={{ marginBottom: 12 }}>
@@ -137,8 +144,8 @@ function DiagnosticsView({ rho, shuffle }: { rho: RhoResult; shuffle: ShuffleRes
             unit="px"
             max={Math.max(shuffle.naivePx, shuffle.correctedPx) * 1.15}
             rows={[
-              { label: "Plain model", value: shuffle.naivePx, color: BAD },
-              { label: "Hindsight (true pairing)", value: shuffle.correctedPx, color: GOOD },
+              { label: "Plain model", value: shuffle.naivePx, color: BAR_PLAIN },
+              { label: "Hindsight (true pairing)", value: shuffle.correctedPx, color: BAR_GOOD },
             ]}
           />
         </div>
@@ -160,7 +167,7 @@ function DiagnosticsView({ rho, shuffle }: { rho: RhoResult; shuffle: ShuffleRes
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <Verdict tone={rhoTone} title="Trust check (rho)">
           {rhoTone === "pass"
-            ? "The shortcut is safe in this world: leaning on the observed outcome beats anything that ignores it, with room to spare. Green light for what-if answers."
+            ? "The shortcut is safe in this world: leaning on the observed outcome beats anything that ignores it, with room to spare. Clear to use what-if answers."
             : rhoTone === "warn"
               ? "Usable but thin: the shortcut still helps, yet the margin is small. Treat what-if answers as directionally right, not exact."
               : "Not safe here: something in this world (usually a hidden motor fault) breaks the shortcut. Fix the fault model before trusting what-if answers."}
@@ -192,10 +199,10 @@ function PlanningView({ data }: { data: PlanningResult }) {
               unit="%"
               max={100}
               rows={[
-                { label: "Within 10 px — plain", value: data.success10Naive * 100, color: "#7a5a50" },
-                { label: "Within 10 px — hindsight", value: data.success10Corrected * 100, color: GOOD },
-                { label: "Within 5 px — plain", value: data.success5Naive * 100, color: "#7a5a50" },
-                { label: "Within 5 px — hindsight", value: data.success5Corrected * 100, color: ACCENT },
+                { label: "Within 10 px — plain", value: data.success10Naive * 100, color: BAR_PLAIN },
+                { label: "Within 10 px — hindsight", value: data.success10Corrected * 100, color: BAR_GOOD },
+                { label: "Within 5 px — plain", value: data.success5Naive * 100, color: BAR_PLAIN },
+                { label: "Within 5 px — hindsight", value: data.success5Corrected * 100, color: BAR_GOOD },
               ]}
             />
           </div>
@@ -254,7 +261,7 @@ function FullAuditView({ data }: { data: FullAudit }) {
 export function AssistantMessage({ msg }: { msg: ChatMessage }) {
   return (
     <div className="msg-assistant">
-      <div className="assistant-mark">H</div>
+      <div className="assistant-mark" aria-hidden="true" />
       <div className="assistant-body">
         {msg.text ? (
           msg.kind === "text" ? (

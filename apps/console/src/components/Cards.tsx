@@ -100,22 +100,22 @@ export function ScatterCF({ points }: { points: { truthPx: number; naivePx: numb
   return (
     <div className="chart-box">
       <svg width="100%" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Estimated versus true x position">
-        <line x1={diag[0][0]} y1={diag[0][1]} x2={diag[1][0]} y2={diag[1][1]} stroke="#55524b" strokeDasharray="4 4" strokeWidth="1" />
+        <line x1={diag[0][0]} y1={diag[0][1]} x2={diag[1][0]} y2={diag[1][1]} stroke="var(--dim)" strokeDasharray="4 4" strokeWidth="1" />
         {pts.map((p, i) => (
           <g key={i}>
-            <circle cx={sx(p.naivePx)} cy={size - sx(p.truthPx)} r={2.2} fill="#e2725b" opacity={0.55} />
-            <circle cx={sx(p.correctedPx)} cy={size - sx(p.truthPx)} r={2.2} fill="#7bb98d" opacity={0.75} />
+            <circle cx={sx(p.naivePx)} cy={size - sx(p.truthPx)} r={2.6} fill="none" stroke="var(--dim)" strokeWidth="1.2" opacity={0.9} />
+            <circle cx={sx(p.correctedPx)} cy={size - sx(p.truthPx)} r={2.2} fill="var(--text)" opacity={0.85} />
           </g>
         ))}
-        <text x={10} y={14} fill="#8a8478" fontSize="10">
+        <text x={10} y={14} fill="var(--faint)" fontSize="10">
           true position (px)
         </text>
-        <text x={size - 100} y={size - 6} fill="#8a8478" fontSize="10">
+        <text x={size - 100} y={size - 6} fill="var(--faint)" fontSize="10">
           estimate (px)
         </text>
       </svg>
       <div className="chart-caption">
-        Each dot is one what-if question: red = plain model answer, green = hindsight-corrected answer. Perfect answers sit on the dashed line.
+        Each dot is one what-if question: hollow = plain model answer, solid = hindsight-corrected answer. Perfect answers sit on the dashed line.
       </div>
     </div>
   );
@@ -146,25 +146,25 @@ export function EpisodeMap({ sample }: { sample: EpisodeSample }) {
       <svg width="100%" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="One docking episode drawn on the harbour map">
         <defs>
           <linearGradient id="water" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#16323e" />
-            <stop offset="100%" stopColor="#1d2833" />
+            <stop offset="0%" stopColor="var(--panel-3)" />
+            <stop offset="100%" stopColor="var(--panel-2)" />
           </linearGradient>
         </defs>
         <rect x="0" y="0" width={size} height={size} rx="10" fill="url(#water)" />
-        <rect x={0} y={size * 0.4} width={size * 0.05} height={size * 0.2} fill="#6e4e2e" />
-        <circle cx={s(0.15)} cy={size - s(0.2)} r="4" fill="#cd4a4a" />
-        <circle cx={s(0.85)} cy={size - s(0.8)} r="4" fill="#3f9e63" />
-        <circle cx={s(0.2)} cy={size - s(0.85)} r="4" fill="#d8c33c" />
-        {arrow(sample.start, sample.naiveEnd, "#e2725b", "5 4")}
-        {arrow(sample.start, sample.correctedEnd, "#7bb98d")}
-        <circle cx={s(sample.start[0])} cy={size - s(sample.start[1])} r="5" fill="#ece7dc" />
+        <rect x={0} y={size * 0.4} width={size * 0.05} height={size * 0.2} fill="var(--border-strong)" />
+        <circle cx={s(0.15)} cy={size - s(0.2)} r="4" fill="var(--faint)" />
+        <circle cx={s(0.85)} cy={size - s(0.8)} r="4" fill="none" stroke="var(--faint)" strokeWidth="1.4" />
+        <circle cx={s(0.2)} cy={size - s(0.85)} r="4" fill="var(--border-strong)" />
+        {arrow(sample.start, sample.naiveEnd, "var(--faint)", "5 4")}
+        {arrow(sample.start, sample.correctedEnd, "var(--text)")}
+        <circle cx={s(sample.start[0])} cy={size - s(sample.start[1])} r="5" fill="var(--text)" />
         <g>
-          <circle cx={s(sample.goal[0])} cy={size - s(sample.goal[1])} r="8" fill="none" stroke="#ece7dc" strokeWidth="1.4" strokeDasharray="3 3" />
-          <circle cx={s(sample.goal[0])} cy={size - s(sample.goal[1])} r="2.5" fill="#ece7dc" />
+          <circle cx={s(sample.goal[0])} cy={size - s(sample.goal[1])} r="8" fill="none" stroke="var(--text)" strokeWidth="1.4" strokeDasharray="3 3" />
+          <circle cx={s(sample.goal[0])} cy={size - s(sample.goal[1])} r="2.5" fill="var(--text)" />
         </g>
       </svg>
       <div className="chart-caption">
-        One episode, drawn: white dot = start, dashed circle = requested berth, dashed red = where the plain-model plan actually landed, green = where the hindsight plan landed.
+        One episode, drawn: solid dot = start, dashed circle = requested berth, thin dashed arrow = where the plain-model plan actually landed, solid arrow = where the hindsight plan landed.
       </div>
     </div>
   );
