@@ -2,10 +2,13 @@
 // Regenerates public/icon-{180,192,512}.png so the repo stays text-only and
 // every build (local, CI, Vercel) produces identical icons.
 //
-// Design: dark rounded square, subtle water band, three wake arcs, copper boat.
+// Design: monochrome mark — dark-gray rounded square with the white Hindsight
+// script "H". The glyph is rasterized at build time from public/logo.svg (the
+// same vector artwork the Console UI uses as its logo mask), so the icon and
+// the interface always show the identical mark.
 
 import { deflateSync } from "node:zlib";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,7 +28,9 @@ const CRC_TABLE = (() => {
 
 function crc32(buf) {
   let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  for (let i = 0; i < buf.length; i++) {
+    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
   return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -61,113 +66,140 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-// ---------- tiny paint helpers (colors as [r,g,b,a], a = 0..255) ----------
+// ---------- SVG artwork ----------
 
-function blend(dst, color) {
-  const a = color[3] / 255;
-  if (a <= 0) return;
-  const da = dst[3] / 255;
-  const outA = a + da * (1 - a);
-  if (outA <= 0) {
-    dst[0] = dst[1] = dst[2] = dst[3] = 0;
-    return;
-  }
-  dst[0] = Math.round((color[0] * a + dst[0] * da * (1 - a)) / outA);
-  dst[1] = Math.round((color[1] * a + dst[1] * da * (1 - a)) / outA);
-  dst[2] = Math.round((color[2] * a + dst[2] * da * (1 - a)) / outA);
-  dst[3] = Math.round(outA * 255);
-}
+const svg = readFileSync(join(ROOT, "public", "logo.svg"), "utf8");
+const vb = svg.match(/viewBox="([\d.\s]+)"/)[1].trim().split(/\s+/).map(Number);
+const VB_W = vb[2];
+const VB_H = vb[3];
+const dAttr = svg.match(/ d="([^"]+)"/)[1];
 
-function paint(px) {
-  // px: { x, y, size } in icon coordinates; returns [r,g,b,a]
-  const { x, y, size } = px;
-  const c = [0, 0, 0, 0];
-
-  // 1) rounded dark square (radius 22% of size)
-  const half = size / 2;
-  const rad = size * 0.22;
-  const dx = Math.max(Math.abs(x - half) - (half - rad), 0);
-  const dy = Math.max(Math.abs(y - half) - (half - rad), 0);
-  if (dx * dx + dy * dy > rad * rad) return c;
-  c[0] = 36; c[1] = 35; c[2] = 32; c[3] = 255;
-
-  // 2) subtle water band in the bottom 30%
-  const depth = size - 1 - y; // 0 at the bottom row
-  const band = size * 0.3;
-  if (depth >= 0 && depth < band && x > size * 0.11 && x < size * 0.89) {
-    const alpha = 28 * (1 - depth / band);
-    blend(c, [40, 90, 110, alpha]);
-  }
-
-  // 3) three wake arcs above the boat (angles 200..320 degrees, PIL convention)
-  const cx = size * 0.52;
-  const cy = size * 0.46;
-  const arcWidth = Math.max(2, size * 0.02);
-  const radii = [0.34, 0.26, 0.19];
-  for (let i = 0; i < radii.length; i++) {
-    const rx = size * radii[i];
-    const ry = rx * 0.7;
-    const u = (x - cx) / rx;
-    const v = (y - cy) / ry;
-    const rn = Math.sqrt(u * u + v * v);
-    if (Math.abs(rn - 1) * Math.min(rx, ry) > arcWidth / 2) continue;
-    let th = (Math.atan2(v, u) * 180) / Math.PI; // clockwise from 3 o'clock (y down)
-    if (th < 0) th += 360;
-    if (th >= 200 && th <= 320) blend(c, [236, 231, 220, 70 - i * 18]);
-  }
-
-  // 4) copper boat with dark rim
-  const br = size * 0.115;
-  const d = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
-  const ow = Math.max(2, size * 0.015) / 2;
-  if (Math.abs(d - br) <= ow) {
-    c[0] = 26; c[1] = 24; c[2] = 22; c[3] = 255;
-  } else if (d < br) {
-    c[0] = 217; c[1] = 119; c[2] = 87; c[3] = 255;
-    // 5) highlight dot, upper-left of the boat
-    const hx = cx - br * 0.35;
-    const hy = cy - br * 0.4;
-    const hr = br * 0.32;
-    if ((x - hx) ** 2 + (y - hy) ** 2 <= hr * hr) {
-      c[0] = 240; c[1] = 200; c[2] = 175;
+// Parse the compact "Mx,y Lx,y ... Z" syntax emitted by the vectorizer.
+function parsePathSegments(d) {
+  const segs = [];
+  let cx = 0, cy = 0, sx = 0, sy = 0;
+  for (const m of d.matchAll(/([MLZ])([^MLZ]*)/g)) {
+    const cmd = m[1];
+    const nums = m[2].trim() ? m[2].trim().split(/[\s,]+/).map(Number) : [];
+    if (cmd === "M") {
+      cx = nums[0]; cy = nums[1]; sx = cx; sy = cy;
+    } else if (cmd === "L") {
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        segs.push([cx, cy, nums[i], nums[i + 1]]);
+        cx = nums[i]; cy = nums[i + 1];
+      }
+    } else if (cmd === "Z") {
+      if (cx !== sx || cy !== sy) segs.push([cx, cy, sx, sy]);
+      cx = sx; cy = sy;
     }
   }
-  return c;
+  return segs;
 }
 
-function makeIcon(size) {
+const SEGS = parsePathSegments(dAttr);
+
+// ---------- monochrome icon canvas ----------
+
+function makeSquareRgba(size) {
   const rgba = Buffer.alloc(size * size * 4);
-  const SS = 3; // 3x3 supersampling for smooth edges
-  const px = { x: 0, y: 0, size };
+  const SS = 3; // 3x3 supersampling for smooth rounded corners
+  const half = size / 2;
+  const rad = size * 0.22;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       let r = 0, g = 0, b = 0, a = 0;
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
-          px.x = x + (sx + 0.5) / SS;
-          px.y = y + (sy + 0.5) / SS;
-          const col = paint(px);
-          const pa = col[3] / 255;
-          r += col[0] * pa; g += col[1] * pa; b += col[2] * pa; a += pa;
+          const px = x + (sx + 0.5) / SS;
+          const py = y + (sy + 0.5) / SS;
+          const dx = Math.max(Math.abs(px - half) - (half - rad), 0);
+          const dy = Math.max(Math.abs(py - half) - (half - rad), 0);
+          // Dark-gray rounded square (#262626) — the only canvas the white H sits on.
+          if (dx * dx + dy * dy <= rad * rad) {
+            r += 38; g += 38; b += 38; a += 255;
+          }
         }
       }
       const n = SS * SS;
       const o = (y * size + x) * 4;
       if (a > 0) {
-        rgba[o] = Math.round(r / a);
-        rgba[o + 1] = Math.round(g / a);
-        rgba[o + 2] = Math.round(b / a);
+        rgba[o] = Math.round(r / a * 255);
+        rgba[o + 1] = Math.round(g / a * 255);
+        rgba[o + 2] = Math.round(b / a * 255);
       }
-      rgba[o + 3] = Math.round((a / n) * 255);
+      rgba[o + 3] = Math.round(a / (n * 255) * 255); // a sums raw 255 per covered sample
     }
   }
-  return encodePng(size, size, rgba);
+  return rgba;
 }
+
+// Render the H glyph into a lw x lh coverage buffer (0..1 per pixel) with an
+// even-odd scanline fill. Logo-box pixel (x, y) covers [x, x+1) x [y, y+1);
+// each of 3 subpixel rows contributes the exact inside-span width per pixel.
+function renderCoverage(lw, lh) {
+  const cov = new Float32Array(lw * lh);
+  const sx = lw / VB_W;
+  const sy = lh / VB_H;
+  const t = SEGS.map(([x0, y0, x1, y1]) => [x0 * sx, y0 * sy, x1 * sx, y1 * sy]);
+  const S = 3;
+  for (let y = 0; y < lh; y++) {
+    const rowBase = y * lw;
+    for (let k = 0; k < S; k++) {
+      const yc = y + (k + 0.5) / S;
+      const xs = [];
+      for (const [x0, y0, x1, y1] of t) {
+        if ((y0 <= yc && yc < y1) || (y1 <= yc && yc < y0)) {
+          xs.push(x0 + ((yc - y0) / (y1 - y0)) * (x1 - x0));
+        }
+      }
+      if (!xs.length) continue;
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) {
+        const xa = Math.max(0, xs[i]);
+        const xb = Math.min(lw, xs[i + 1]);
+        if (xb <= xa) continue;
+        const a = Math.floor(xa);
+        const b = Math.min(lw - 1, Math.ceil(xb) - 1);
+        for (let x = a; x <= b; x++) {
+          const lo = Math.max(xa, x);
+          const hi = Math.min(xb, x + 1);
+          if (hi > lo) cov[rowBase + x] += (hi - lo) / S;
+        }
+      }
+    }
+  }
+  return cov;
+}
+
+// Alpha-over paste of a solid white glyph (coverage as alpha) onto the canvas.
+function pasteGlyph(rgba, size, cov, lw, lh, ox, oy) {
+  for (let y = 0; y < lh; y++) {
+    for (let x = 0; x < lw; x++) {
+      const al = cov[y * lw + x];
+      if (al <= 0) continue;
+      const o = ((oy + y) * size + (ox + x)) * 4;
+      const da = rgba[o + 3] / 255;
+      const outA = al + da * (1 - al);
+      if (outA <= 0) continue;
+      rgba[o] = Math.round((255 * al + rgba[o] * da * (1 - al)) / outA);
+      rgba[o + 1] = Math.round((255 * al + rgba[o + 1] * da * (1 - al)) / outA);
+      rgba[o + 2] = Math.round((255 * al + rgba[o + 2] * da * (1 - al)) / outA);
+      rgba[o + 3] = Math.round(outA * 255);
+    }
+  }
+}
+
+// ---------- build ----------
 
 const outDir = join(ROOT, "public");
 mkdirSync(outDir, { recursive: true });
 for (const size of [180, 192, 512]) {
-  const buf = makeIcon(size);
+  const rgba = makeSquareRgba(size);
+  const lw = Math.round(size * 0.58);
+  const lh = Math.round((lw * VB_H) / VB_W);
+  const cov = renderCoverage(lw, lh);
+  pasteGlyph(rgba, size, cov, lw, lh, Math.round((size - lw) / 2), Math.round((size - lh) / 2));
+  const buf = encodePng(size, size, rgba);
   const path = join(outDir, `icon-${size}.png`);
   writeFileSync(path, buf);
   console.log(`wrote ${path} (${buf.length} bytes)`);

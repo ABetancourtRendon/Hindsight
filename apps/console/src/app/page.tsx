@@ -61,6 +61,7 @@ export default function ConsolePage() {
   const [hydrated, setHydrated] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     const s = loadStore();
@@ -78,6 +79,24 @@ export default function ConsolePage() {
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [sessions, activeId, thinking]);
+
+  // Theme mode: light (white background, black ink) or dark (gray background,
+  // white ink). The inline script in layout.tsx already applied the saved or
+  // system mode before first paint; here we just mirror and toggle it.
+  useEffect(() => {
+    setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((cur) => {
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem("hindsight.theme", next);
+      } catch {}
+      return next;
+    });
+  }, []);
 
   const active = useMemo(() => sessions.find((s) => s.id === activeId) ?? null, [sessions, activeId]);
 
@@ -328,7 +347,7 @@ export default function ConsolePage() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">H</div>
+          <div className="brand-mark" aria-hidden="true" />
           <div>
             <div className="brand-name">Hindsight Console</div>
             <div className="brand-sub">counterfactual audits, on-device</div>
@@ -369,6 +388,15 @@ export default function ConsolePage() {
             {settings.motorFault ? <span className="env-badge" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>motor fault ON</span> : null}
           </div>
           <div className="top-actions">
+            <button
+              className="top-btn"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label="Toggle light or dark mode"
+            >
+              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
             <button className="top-btn" onClick={exportReport} disabled={!active || !active.messages.length}>Export report</button>
             <Link href="/privacy"><button className="top-btn">Privacy</button></Link>
             <Link href="/install"><button className="top-btn">Install</button></Link>
@@ -379,7 +407,7 @@ export default function ConsolePage() {
           <div className="thread-inner">
             {!activeMessages.length ? (
               <div className="welcome">
-                <div className="welcome-mark">H</div>
+                <div className="welcome-mark" aria-hidden="true" />
                 <h1>Hindsight Console</h1>
                 <p>
                   A workbench for counterfactual answers: can your world model say what <i>would have happened</i> — and can you
@@ -415,7 +443,7 @@ export default function ConsolePage() {
             )}
             {thinking ? (
               <div className="msg-assistant">
-                <div className="assistant-mark">H</div>
+                <div className="assistant-mark" aria-hidden="true" />
                 <div className="assistant-body">
                   <div className="thinking">
                     <span className="dots"><span /><span /><span /></span> {thinking}
@@ -503,5 +531,22 @@ export default function ConsolePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+function SunIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+    </svg>
   );
 }
