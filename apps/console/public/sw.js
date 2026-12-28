@@ -3,8 +3,9 @@
 //   falling back to the cache when offline;
 // - content-hashed build assets (/_next/static/...): cache-first (they are immutable);
 // - other same-origin GETs: stale-while-revalidate.
-const CACHE = "hindsight-console-v2";
-const SHELL = ["/", "/privacy", "/install", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+// v3: monochrome redesign (black/white/gray, light + dark modes, script-H logo).
+const CACHE = "hindsight-console-v3";
+const SHELL = ["/", "/privacy", "/install", "/manifest.webmanifest", "/logo.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
