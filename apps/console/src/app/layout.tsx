@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Hindsight Console",
   description:
-    "Chat-first, local-first console for counterfactual audits of world models. Ask what would have happened — and prove you can trust the answer. Everything runs on your device.",
+    "Chat-first console for counterfactual audits of world models. Ask what would have happened — and prove you can trust the answer. Real numbers, live results, exportable reports.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],

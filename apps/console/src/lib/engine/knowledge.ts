@@ -53,7 +53,7 @@ export const KB: KbEntry[] = [
     keys: ["privacy", "data", "local", "telemetry", "secure", "security"],
     title: "Where your data goes",
     answer:
-      "Nowhere. This Console is local-first by construction:\n\n- The engine runs inside your browser tab. There is no server that computes results.\n- Your sessions live in this browser's local storage, on this device only.\n- No accounts, no cookies for tracking, no analytics, no third-party scripts, no web fonts.\n- The Privacy page has the full list, including how to wipe everything in one click.",
+      "Your sessions and reports are stored only in this browser's local storage — the Console has no accounts, no tracking cookies, no analytics and no third-party scripts, so there is nothing to leak.\n\n- Results are computed inside your browser tab, which is why they appear instantly.\n- You can wipe everything in one click: use 'Clear all local data' in Settings, or see the Privacy page for the full list.",
   },
   {
     keys: ["install", "desktop", "pc", "app", "offline", "download"],
