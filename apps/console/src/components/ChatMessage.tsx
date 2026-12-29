@@ -251,7 +251,7 @@ function FullAuditView({ data }: { data: FullAudit }) {
       <DiagnosticsView rho={data.rho} shuffle={data.shuffle} />
       <PlanningView data={data.planning} />
       <Verdict tone="pass" title="Audit complete">
-        Configuration: current strength <b>{data.config.currentSpeed.toFixed(2)}</b>, sensor noise {" "}
+        Configuration: current strength <b>{data.config.currentSpeed.toFixed(2)}</b>, sensor noise{" "}
         <b>{data.config.noiseSigma.toFixed(3)}</b>, motor fault <b>{data.config.gainLo === 1 ? "off" : `on (${data.config.gainLo}–${data.config.gainHi})`}</b>, seed{" "}
         <b>{data.seed}</b>. Every number above was computed live by the engine — re-run with the same seed to reproduce it exactly. Export
         the report from the top bar to share or archive it.
