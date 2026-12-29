@@ -12,6 +12,10 @@ export interface Settings {
   motorFault: boolean;
   episodes: number;
   seed: number;
+  /** true = every run reuses `seed` (reproducible); false = fresh seed per run (live) */
+  lockSeed: boolean;
+  /** command displacement per full push; chat-only knob (what-if "push harder") */
+  commandSpeed?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,11 +24,12 @@ export const DEFAULT_SETTINGS: Settings = {
   motorFault: false,
   episodes: 100,
   seed: 7,
+  lockSeed: false,
 };
 
 export function settingsToConfig(s: Settings): BoatConfig {
   return {
-    commandSpeed: DEFAULT_CONFIG.commandSpeed,
+    commandSpeed: s.commandSpeed ?? DEFAULT_CONFIG.commandSpeed,
     currentSpeed: s.currentStrength,
     gainLo: s.motorFault ? 0.6 : 1,
     gainHi: s.motorFault ? 1.6 : 1,
@@ -40,12 +45,24 @@ export type ResultPayload =
   | { type: "planning"; data: PlanningResult }
   | { type: "full"; data: FullAudit };
 
+export interface MessageMeta {
+  seed?: number;
+  n?: number;
+  ms?: number;
+  /** JSON snapshot of the world config used for this run (provenance) */
+  cfg?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   kind: "text" | "result";
   text?: string;
   result?: ResultPayload;
+  /** provenance of the computation behind this message (live engine run) */
+  meta?: MessageMeta;
+  /** suggested follow-ups the user can tap */
+  chips?: string[];
   ts: number;
 }
 
