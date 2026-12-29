@@ -251,8 +251,8 @@ function FullAuditView({ data }: { data: FullAudit }) {
       <Verdict tone="pass" title="Audit complete">
         Configuration: current strength <b>{data.config.currentSpeed.toFixed(2)}</b>, sensor noise{" "}
         <b>{data.config.noiseSigma.toFixed(3)}</b>, motor fault <b>{data.config.gainLo === 1 ? "off" : `on (${data.config.gainLo}–${data.config.gainHi})`}</b>, seed{" "}
-        <b>{data.seed}</b>. Everything ran on this device; nothing was uploaded. Export the report from the top bar to share or
-        archive it.
+        <b>{data.seed}</b>. Every number above was computed live by the engine — re-run with the same seed to reproduce it exactly. Export
+        the report from the top bar to share or archive it.
       </Verdict>
     </div>
   );
