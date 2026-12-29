@@ -4,9 +4,9 @@
 
 A chat-first, **local-first** console for counterfactual audits of world models — the Hindsight idea (arXiv:2611.24778) turned into a tangible product you can use, install, and demo.
 
-Claude-style interface, plain-language verdicts, and an audit engine that runs **entirely in your browser**. Nothing is uploaded, ever.
+Claude-style interface, plain-language verdicts, and an audit engine that runs **entirely in your browser**, live: every press of a button re-computes with a fresh random seed, every free-text reply is parsed and computed, and every answer carries a provenance line (seed · sample · runtime). Nothing is uploaded, ever.
 
-This app lives in the main [Hindsight](https://github.com/ABetancourtRendon/Hindsight) repository under `apps/console`. The engine is a faithful TypeScript port of the v1.0.0 stack's concepts (boat world, eq. 6/eq. 7 correction, rho + shuffle diagnostics, CEM planning) — seeded, reproducible, and honest about its own limits.
+This app lives in the main [Hindsight](https://github.com/ABetancourtRendon/Hindsight) repository under `apps/console`. The engine is a faithful TypeScript port of the v1.0.0 stack's concepts (boat world, eq. 6/eq. 7 correction, rho + shuffle diagnostics, CEM planning) — fresh-seeded per run, reproducible on demand (pin a seed or use Settings → Lock seed), and honest about its own limits.
 
 ## What it does
 
@@ -19,7 +19,16 @@ The built-in world is a boat on water with a **hidden current** (and an optional
 | **Trust diagnostics** | `rho` gauge + **shuffle test**: is the shortcut real, and does accuracy collapse under deliberately wrong pairings? |
 | **Docking test** | The same answers turned into decisions: CEM planner with/without the correction, success@5px / @10px, one episode drawn on a harbour map |
 
-Every number is **seeded and reproducible** — the same seed always produces the same audit, so any exported report can be re-verified offline.
+Every number is **computed live** with a fresh seed per run — re-pressing a button gives new Monte-Carlo draws, which is exactly what a real audit does. Need an exact reproduction? Type `seed 42, run the full audit` or toggle **Lock seed** in Settings: the same seed always produces the same audit, and exported reports record the seed, sample size and runtime of every result so they can be re-verified offline.
+
+**The chat is a real engine interface, not a script.** It parses free text for intent, magnitude, targets and overrides:
+- `what if the current doubles?` → simulates the new world on the spot and A/Bs it against the current one with identical draws;
+- `make the current 0.22 and run the full audit` → applies the change and runs in one line;
+- standalone proposals (`what if the motor fault is on?`) are answered with live numbers, then applied on `yes`;
+- `seed 42, run the diagnostics` → pinned, reproducible;
+- `run the counterfactual audit with 400 situations` → larger sample in one line;
+- `compare the last two runs` → separates Monte-Carlo noise from a real change;
+- `explain the results` → a read-out grounded in the session's actual numbers.
 
 ## Run it locally
 

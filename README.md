@@ -36,7 +36,10 @@ A Claude-style chat app that makes this stack usable without writing any code
 lives in [`apps/console`](apps/console): ask in plain English, and a faithful
 TypeScript port of the boat world, the eq. 6 / eq. 7 correction, the rho and
 shuffle diagnostics and CEM planning runs **entirely in your browser** —
-seeded, reproducible, and honest about its own limits.
+live in every sense: a fresh seed per run so the numbers genuinely move, on-demand
+what-if simulations of whole new worlds, and a seed/sample/runtime provenance line
+on every answer. Pin a seed any time ('seed 42') when you need an exact
+reproduction.
 
 - **Deploy on Vercel (free, one setting):** import this repo at
   [vercel.com/new](https://vercel.com/new) and set **Root Directory** to

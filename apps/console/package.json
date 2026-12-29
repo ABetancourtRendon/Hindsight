@@ -1,8 +1,8 @@
 {
   "name": "hindsight-console",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Chat-first, local-first console for counterfactual audits of world models. The Hindsight engine, tangible.",
+  "description": "Chat-first console for counterfactual audits of world models. The Hindsight engine, live: fresh-seed runs, on-demand what-if simulations, provenance on every answer.",
   "scripts": {
     "dev": "next dev",
     "predev": "node scripts/gen-icons.mjs",
