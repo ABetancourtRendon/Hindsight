@@ -1,8 +1,10 @@
 "use client";
 
 // Renders one chat message: plain text or a rich result with narrative + cards + verdict.
+// Text messages type out live; every message can carry provenance (seed · sample · runtime)
+// and tappable follow-up chips.
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ChatMessage } from "@/lib/store";
 import type { BaselineResult, CounterfactualResult, FullAudit, PlanningResult, RhoResult, ShuffleResult } from "@/lib/engine/audit";
 import { BarCompare, Card, EpisodeMap, Metric, MetricGrid, RawTable, ScatterCF, Verdict } from "./Cards";
@@ -249,7 +251,7 @@ function FullAuditView({ data }: { data: FullAudit }) {
       <DiagnosticsView rho={data.rho} shuffle={data.shuffle} />
       <PlanningView data={data.planning} />
       <Verdict tone="pass" title="Audit complete">
-        Configuration: current strength <b>{data.config.currentSpeed.toFixed(2)}</b>, sensor noise{" "}
+        Configuration: current strength <b>{data.config.currentSpeed.toFixed(2)}</b>, sensor noise {" "}
         <b>{data.config.noiseSigma.toFixed(3)}</b>, motor fault <b>{data.config.gainLo === 1 ? "off" : `on (${data.config.gainLo}–${data.config.gainHi})`}</b>, seed{" "}
         <b>{data.seed}</b>. Every number above was computed live by the engine — re-run with the same seed to reproduce it exactly. Export
         the report from the top bar to share or archive it.
@@ -258,19 +260,81 @@ function FullAuditView({ data }: { data: FullAudit }) {
   );
 }
 
-export function AssistantMessage({ msg }: { msg: ChatMessage }) {
+// --- rich text & liveness ---------------------------------------------
+
+/** Minimal **bold** renderer with real line breaks. */
+function renderRich(text: string) {
+  return text.split("\n").map((line, li) => (
+    <span key={li}>
+      {li > 0 ? <br /> : null}
+      {line.split(/(\*\*[^*]+\*\*)/g).map((part, pi) =>
+        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+          <b key={pi}>{part.slice(2, -2)}</b>
+        ) : (
+          <span key={pi}>{part}</span>
+        ),
+      )}
+    </span>
+  ));
+}
+
+/** Types fresh assistant text out character by character; old messages render instantly. */
+function TypedText({ text, live }: { text: string; live: boolean }) {
+  const [shown, setShown] = useState(live ? 0 : text.length);
+  useEffect(() => {
+    if (!live) return;
+    let i = 0;
+    const chunk = Math.max(3, Math.ceil(text.length / 80));
+    const t = window.setInterval(() => {
+      i = Math.min(text.length, i + chunk);
+      setShown(i);
+      if (i >= text.length) window.clearInterval(t);
+    }, 16);
+    return () => window.clearInterval(t);
+  }, [text, live]);
+  const visible = live ? text.slice(0, shown) : text;
+  return (
+    <div className="assistant-text">
+      {renderRich(visible)}
+      {live && shown < text.length ? <span className="type-caret" aria-hidden="true" /> : null}
+    </div>
+  );
+}
+
+/** Provenance line: proof that a real computation produced this message. */
+function RunMetaLine({ meta, kind }: { meta: NonNullable<ChatMessage["meta"]>; kind: "text" | "result" }) {
+  const bits: string[] = [];
+  if (meta.seed != null) bits.push(`seed ${meta.seed.toLocaleString("en-US")}`);
+  if (meta.n != null) bits.push(kind === "result" ? `sample ${meta.n.toLocaleString("en-US")}` : `~${meta.n.toLocaleString("en-US")} simulations`);
+  if (meta.ms != null) bits.push(`${Math.round(meta.ms)} ms`);
+  if (!bits.length) return null;
+  return <div className="run-meta">{bits.join(" · ")} · computed live in your browser</div>;
+}
+
+export function AssistantMessage({ msg, onChip }: { msg: ChatMessage; onChip?: (text: string) => void }) {
+  const fresh = Date.now() - msg.ts < 6000;
   return (
     <div className="msg-assistant">
       <div className="assistant-mark" aria-hidden="true" />
       <div className="assistant-body">
         {msg.text ? (
           msg.kind === "text" ? (
-            <div className="assistant-text">{msg.text}</div>
+            <TypedText text={msg.text} live={fresh} />
           ) : (
             <div className="assistant-title">{msg.text}</div>
           )
         ) : null}
         {msg.result ? <ResultView payload={msg.result} /> : null}
+        {msg.meta ? <RunMetaLine meta={msg.meta} kind={msg.kind} /> : null}
+        {msg.chips?.length && onChip ? (
+          <div className="reply-chips">
+            {msg.chips.map((c) => (
+              <button key={c} className="chip" onClick={() => onChip(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

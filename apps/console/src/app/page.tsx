@@ -20,30 +20,15 @@ import { counterfactualAudit } from "@/lib/engine/counterfactual";
 import { estimateRho, shuffleTest } from "@/lib/engine/diagnostics";
 import { planningEval } from "@/lib/engine/planning";
 import { runBaseline, runFullAudit } from "@/lib/engine/audit";
-import { answerQuestion } from "@/lib/engine/knowledge";
-
-type TaskKind = "full" | "baseline" | "counterfactual" | "diagnostics" | "planning" | "explain" | "help";
-
-const QUESTION_FORM = /\b(what|why|how|when|who|which|where|explain|meaning|mean|means|tell me)\b/;
-
-function detectIntent(text: string): TaskKind | "question" | null {
-  const q = text.toLowerCase();
-  if (/\b(explain|summar|so what|read the results|interpret)\b/.test(q)) return "explain";
-  if (/\b(help|commands|what can you do)\b/.test(q)) return "help";
-  // Question-style input goes to the knowledge base ("what is rho?", "when does it break?"),
-  // so asking about a check never accidentally runs it instead of answering.
-  if (QUESTION_FORM.test(q)) return "question";
-  // Specific checks are matched BEFORE the generic "audit" keyword, so
-  // "run the counterfactual audit" runs the counterfactual check, not the full one.
-  if (/\b(counterfactual|what-?if|cf)\b/.test(q)) return "counterfactual";
-  if (/\b(baseline|factual)\b/.test(q)) return "baseline";
-  // "\bdiag" (not "\bdiagnos\b") so "diagnostics" itself matches instead of
-  // falling through to the canned fallback.
-  if (/\bdiag|\brho\b|\bshuffle\b|\btrust\b/.test(q)) return "diagnostics";
-  if (/\b(planning|dock|docking|goal|cem|reach test)\b/.test(q)) return "planning";
-  if (/\b(full|complete|everything|run all|whole audit|audit)\b/.test(q)) return "full";
-  return "question";
-}
+import {
+  freshSeed,
+  respond,
+  type ChatContext,
+  type PendingChange,
+  type SessionResult,
+  type TaskKind,
+} from "@/lib/engine/chat";
+import type { BoatConfig } from "@/lib/engine/boat";
 
 const CHIPS: { label: string; text: string }[] = [
   { label: "Run full audit", text: "Run the full audit" },
@@ -51,7 +36,7 @@ const CHIPS: { label: string; text: string }[] = [
   { label: "Counterfactual audit", text: "Run the counterfactual audit" },
   { label: "Diagnostics", text: "Run the diagnostics" },
   { label: "Docking test", text: "Run the planning test" },
-  { label: "What is this?", text: "What is Hindsight?" },
+  { label: "What if fault ON?", text: "What if the motor fault is on?" },
 ];
 
 export default function ConsolePage() {
@@ -63,6 +48,7 @@ export default function ConsolePage() {
   const [thinking, setThinking] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [pending, setPending] = useState<PendingChange | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -121,75 +107,102 @@ export default function ConsolePage() {
     [],
   );
 
-  const runTask = useCallback(
-    (kind: Exclude<TaskKind, "explain" | "help">, sessionId: string) => {
-      const cfg = settingsToConfig(settings);
-      const seed = settings.seed;
-      const n = settings.episodes;
-      const labels: Record<string, string> = {
-        full: "Full audit — four checks, one picture",
-        baseline: "Factual baseline",
-        counterfactual: "Counterfactual audit",
-        diagnostics: "Trust diagnostics",
-        planning: "Docking test",
-      };
-      setThinking(kind === "full" ? "Running four checks on the boat world…" : `Running the ${kind} test…`);
+  // One live engine run. The seed is fresh per run unless the user pinned it
+  // (chat) or locked it (Settings) — so pressing a button twice genuinely
+  // re-computes with new random draws instead of replaying a fixed stream.
+  const executeRun = useCallback(
+    (
+      task: TaskKind,
+      sessionId: string,
+      opts: { seed?: number; n?: number; applySettings?: Partial<Settings> } = {},
+    ) => {
+      const effSettings = { ...settings, ...opts.applySettings };
+      if (opts.applySettings) setSettings(effSettings);
+      const cfg = settingsToConfig(effSettings);
+      const n = opts.n ?? effSettings.episodes;
+      const seed = opts.seed ?? (effSettings.lockSeed ? effSettings.seed : freshSeed());
+      setPending(null);
+      setThinking(task === "full" ? "Running four checks on the boat world…" : `Running the ${task === "planning" ? "planning" : task} check…`);
+      // ~80 ms so the thinking bubble paints; the numbers come from real work below.
       setTimeout(() => {
+        const t0 = performance.now();
         let payload: ResultPayload;
-        if (kind === "full") payload = { type: "full", data: runFullAudit(cfg, seed, n) };
-        else if (kind === "baseline") payload = { type: "baseline", data: runBaseline(cfg, { n: n * 2, seed }) };
-        else if (kind === "counterfactual") payload = { type: "counterfactual", data: counterfactualAudit(cfg, { nEvents: n, seed: seed + 1 }) };
-        else if (kind === "diagnostics")
+        if (task === "full") payload = { type: "full", data: runFullAudit(cfg, seed, n) };
+        else if (task === "baseline") payload = { type: "baseline", data: runBaseline(cfg, { n: n * 2, seed }) };
+        else if (task === "counterfactual") payload = { type: "counterfactual", data: counterfactualAudit(cfg, { nEvents: n, seed: seed + 1 }) };
+        else if (task === "diagnostics")
           payload = {
             type: "diagnostics",
             rho: estimateRho(cfg, { nEvents: Math.max(40, Math.round(n * 0.8)), nRepeats: 8, seed: seed + 2 }),
             shuffle: shuffleTest(cfg, { nEvents: n, nShuffles: 8, seed: seed + 3 }),
           };
         else payload = { type: "planning", data: planningEval(cfg, { nEpisodes: Math.max(30, Math.round(n * 0.6)), seed: seed + 4 }) };
-        appendMessage(sessionId, { id: uid(), role: "assistant", kind: "result", text: labels[kind], result: payload, ts: Date.now() }, labels[kind]);
-        setThinking(null);
-        setBusy(false);
-      }, 420);
-    },
-    [settings, appendMessage],
-  );
-
-  const summarize = useCallback(
-    (sessionId: string) => {
-      const s = sessions.find((x) => x.id === sessionId);
-      if (!s) return;
-      // The full audit bundles all four checks; count them individually.
-      const kinds = new Set<string>();
-      for (const m of s.messages) {
-        if (!m.result) continue;
-        if (m.result.type === "full") {
-          for (const k of ["baseline", "counterfactual", "diagnostics", "planning"]) kinds.add(k);
-        } else {
-          kinds.add(m.result.type);
-        }
-      }
-      if (!kinds.size) {
+        const ms = performance.now() - t0;
+        const labels: Record<TaskKind, string> = {
+          full: "Full audit — four checks, one picture",
+          baseline: "Factual baseline",
+          counterfactual: "Counterfactual audit",
+          diagnostics: "Trust diagnostics",
+          planning: "Docking test",
+        };
         appendMessage(
           sessionId,
           {
             id: uid(),
             role: "assistant",
-            kind: "text",
-            text: "There is nothing to explain yet — run a check first. Try the full audit, or ask me what any of the numbers mean.",
+            kind: "result",
+            text: labels[task],
+            result: payload,
+            meta: { seed, n, ms, cfg: JSON.stringify(cfg) },
             ts: Date.now(),
           },
+          labels[task],
         );
-        return;
-      }
-      const lines: string[] = ["Here is the story your results tell so far:"];
-      if (kinds.has("baseline")) lines.push("1. The plain model alone misses the boat by a wide margin — that is the hidden current at work, and it is the number everything else improves on.");
-      if (kinds.has("counterfactual")) lines.push("2. Anchored on what actually happened, what-if answers get dramatically sharper — most of the unexplained push cancels out when two actions are compared through the same lens.");
-      if (kinds.has("diagnostics")) lines.push("3. The trust checks confirm the shortcut is real, not cheating: rho shows reusing the outcome is the smart move here, and the shuffle test proves the answers genuinely depend on it.");
-      if (kinds.has("planning")) lines.push("4. Turned into decisions, the same idea docks the boat several times closer to its berth — evidence a buyer can feel, not a statistic.");
-      lines.push("\nSuggested next step: export the report (top bar) and re-run with 'Hidden motor fault' ON in Settings to watch every verdict flip — that demonstration is the whole pitch in thirty seconds.");
-      appendMessage(sessionId, { id: uid(), role: "assistant", kind: "text", text: lines.join("\n"), ts: Date.now() });
+        setThinking(null);
+        setBusy(false);
+      }, 80);
     },
-    [sessions, appendMessage],
+    [settings, appendMessage],
+  );
+
+  const appendAssistantText = useCallback(
+    (sessionId: string, text: string, extra: { meta?: ChatMessage["meta"]; chips?: string[] } = {}) => {
+      appendMessage(sessionId, {
+        id: uid(),
+        role: "assistant",
+        kind: "text",
+        text,
+        meta: extra.meta,
+        chips: extra.chips,
+        ts: Date.now(),
+      });
+    },
+    [appendMessage],
+  );
+
+  // Results computed in this session, most recent first, with provenance.
+  const sessionResultsFor = useCallback(
+    (sessionId: string | null): SessionResult[] => {
+      const s = sessions.find((x) => x.id === sessionId);
+      if (!s) return [];
+      const out: SessionResult[] = [];
+      for (let i = s.messages.length - 1; i >= 0; i--) {
+        const m = s.messages[i];
+        if (!m.result) continue;
+        const r = m.result;
+        let cfg: BoatConfig | undefined;
+        if (m.meta?.cfg) {
+          try {
+            cfg = JSON.parse(m.meta.cfg) as BoatConfig;
+          } catch {}
+        } else if (r.type === "full") {
+          cfg = r.data.config;
+        }
+        out.push({ payload: r, seed: m.meta?.seed, cfg });
+      }
+      return out;
+    },
+    [sessions],
   );
 
   const send = useCallback(
@@ -210,44 +223,22 @@ export default function ConsolePage() {
       const guess = text.length > 34 ? text.slice(0, 34) + "…" : text;
       appendMessage(sessionId, { id: uid(), role: "user", kind: "text", text, ts: Date.now() }, guess);
 
-      const intent = detectIntent(text);
-      setTimeout(() => {
-        if (intent === "question" || intent === null) {
-          const ans = answerQuestion(text);
-          appendMessage(
-            sessionId!,
-            ans
-              ? { id: uid(), role: "assistant", kind: "text", text: `${ans.title}\n\n${ans.answer}`, ts: Date.now() }
-              : {
-                  id: uid(),
-                  role: "assistant",
-                  kind: "text",
-                  text: "I did not catch a check or a question I know. Things I can do right now:\n\n- Run the full audit (all four checks)\n- Run the factual baseline, counterfactual audit, diagnostics, or docking test\n- Explain what any of the numbers mean — try 'what is rho?' or 'how do I read the verdicts?'\n\nEvery check runs the real Hindsight engine — live numbers, real verdicts, and an exportable report.",
-                  ts: Date.now(),
-                },
-          );
-          setBusy(false);
-        } else if (intent === "explain") {
-          summarize(sessionId!);
-          setBusy(false);
-        } else if (intent === "help") {
-          appendMessage(
-            sessionId!,
-            {
-              id: uid(),
-              role: "assistant",
-              kind: "text",
-              text: "Commands I understand, in plain English:\n\n- 'Run the full audit' — everything, with verdicts\n- 'Run the baseline' — how wrong is the plain model alone\n- 'Run the counterfactual audit' — how good are the what-if answers\n- 'Run the diagnostics' — can you trust them (rho + shuffle test)\n- 'Run the docking test' — what-if answers turned into decisions\n- 'Explain the results' — the story so far, in one paragraph\n- Or just ask: 'what is rho?', 'what does pass mean?', 'when does it break?'\n\nYou can tune the world in Settings (gear icon): current strength, sensor noise, hidden motor fault, sample sizes, seed.",
-              ts: Date.now(),
-            },
-          );
-          setBusy(false);
-        } else {
-          runTask(intent, sessionId!);
-        }
-      }, 160);
+      // The live conversational engine: parses intent, magnitude, seed and
+      // sample-size overrides; every reply is computed, not canned.
+      const ctx: ChatContext = { settings, results: sessionResultsFor(sessionId), pending };
+      const outcome = respond(text, ctx);
+
+      if (outcome.kind === "run") {
+        if (outcome.note) appendAssistantText(sessionId, outcome.note);
+        setTimeout(() => executeRun(outcome.task, sessionId!, { seed: outcome.seed, n: outcome.n, applySettings: outcome.applySettings }), 60);
+      } else {
+        appendAssistantText(sessionId, outcome.text, { meta: outcome.meta, chips: outcome.chips });
+        if (outcome.propose) setPending(outcome.propose);
+        else if (outcome.clearPending) setPending(null);
+        setBusy(false);
+      }
     },
-    [input, busy, activeId, sessions, appendMessage, runTask, summarize],
+    [input, busy, activeId, sessions, settings, pending, appendMessage, appendAssistantText, sessionResultsFor, executeRun],
   );
 
   const exportReport = useCallback(() => {
@@ -259,8 +250,9 @@ export default function ConsolePage() {
       `- Session: ${s.title}`,
       `- Date: ${new Date().toISOString()}`,
       `- Environment: boat in a hidden current (one-step), 224 px frame`,
-      `- Configuration: current strength ${settings.currentStrength}, sensor noise ${settings.noiseSigma}, motor fault ${settings.motorFault ? "0.7-1.3 (on)" : "off"}, episodes ${settings.episodes}, seed ${settings.seed}`,
-      `- Generated by Hindsight Console v1.0.0 (live engine run, seeded & reproducible)`,
+      `- Configuration: current strength ${settings.currentStrength}, sensor noise ${settings.noiseSigma}, motor fault ${settings.motorFault ? "0.6–1.6 (on)" : "off"}, situations per check ${settings.episodes}`,
+      `- Seed mode: ${settings.lockSeed ? `locked at ${settings.seed} (fully reproducible)` : `fresh seed per run (base ${settings.seed})`}`,
+      `- Generated by Hindsight Console v1.1.0 (live engine runs; provenance recorded per result)`,
       ``,
       `---`,
       ``,
@@ -270,6 +262,9 @@ export default function ConsolePage() {
         lines.push(`**You:** ${m.text}`, ``);
       } else if (m.kind === "result" && m.result) {
         lines.push(`## ${m.text ?? "Result"}`, ``);
+        if (m.meta?.seed != null) {
+          lines.push(`*Run: seed ${m.meta.seed} · sample ${m.meta.n} · ${Math.round(m.meta.ms ?? 0)} ms computed in-browser*`, ``);
+        }
         const r = m.result;
         if (r.type === "baseline") {
           lines.push(`- Situations tested: ${r.data.n}`, `- Mean error: ${r.data.meanPx.toFixed(2)} px`, `- 90th percentile: ${r.data.p90Px.toFixed(2)} px`, `- Mean per-axis error: ${r.data.perAxisPx.toFixed(2)} px`, ``);
@@ -379,7 +374,7 @@ export default function ConsolePage() {
           <Link className="foot-link" href="/privacy">Privacy & security</Link>
           <Link className="foot-link" href="/install">Install on your PC</Link>
           <div className="local-pill">
-            <span className="local-dot" /> live inference · seeded & reproducible
+            <span className="local-dot" /> {settings.lockSeed ? `live inference · seed locked (${settings.seed})` : "live inference · fresh seed each run"}
           </div>
         </div>
       </aside>
@@ -387,7 +382,7 @@ export default function ConsolePage() {
       <main className="main">
         <div className="topbar">
           <div className="top-left">
-            <span className="engine-badge">engine v1.0.0</span>
+            <span className="engine-badge">engine v1.1.0</span>
             <span className="env-badge">world: boat · hidden current · 224 px</span>
             {settings.motorFault ? <span className="env-badge" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>motor fault ON</span> : null}
           </div>
@@ -430,6 +425,10 @@ export default function ConsolePage() {
                     <b>Trust diagnostics</b>
                     <span>rho gauge + shuffle test: real skill, or cheating?</span>
                   </button>
+                  <button className="suggest-card" onClick={() => send("What if the motor fault is on?")}>
+                    <b>What if the motor fault is on?</b>
+                    <span>I simulate the broken world live — watch every verdict flip.</span>
+                  </button>
                   <button className="suggest-card" onClick={() => send("What is Hindsight?")}>
                     <b>What is this?</b>
                     <span>The idea, in plain words. No math required.</span>
@@ -441,7 +440,7 @@ export default function ConsolePage() {
                 m.role === "user" ? (
                   <div key={m.id} className="msg-user">{m.text}</div>
                 ) : (
-                  <AssistantMessage key={m.id} msg={m} />
+                  <AssistantMessage key={m.id} msg={m} onChip={(t) => send(t)} />
                 ),
               )
             )}
@@ -494,6 +493,15 @@ export default function ConsolePage() {
                     value={settings.seed} onChange={(e) => setSettings((s) => ({ ...s, seed: Number(e.target.value) || 0 }))} />
                   <button className="mini-btn" onClick={() => setSettings((s) => ({ ...s, seed: Math.floor(Math.random() * 10000) }))}>Random</button>
                 </div>
+                <div className="set-toggle" style={{ marginTop: 8 }}>
+                  Lock seed (reproducible runs)
+                  <input type="checkbox" checked={settings.lockSeed} onChange={(e) => setSettings((s) => ({ ...s, lockSeed: e.target.checked }))} />
+                </div>
+                <p className="set-note">
+                  {settings.lockSeed
+                    ? "Every run reuses this seed — same numbers every time, fully reproducible."
+                    : "Fresh seed every run — the numbers genuinely move. Pin one any time by typing \u2018seed 42\u2019 in chat."}
+                </p>
               </div>
               <div className="set-foot">
                 <button className="mini-btn" onClick={() => setSettings(DEFAULT_SETTINGS)}>Reset defaults</button>
@@ -505,7 +513,7 @@ export default function ConsolePage() {
             <textarea
               ref={taRef}
               rows={1}
-              placeholder="Ask, or type a command — e.g. 'run the full audit' or 'what is rho?'"
+              placeholder="Ask, run, or probe — e.g. 'run the full audit', 'what if the current doubles?', 'seed 42, run diagnostics'"
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
@@ -522,7 +530,7 @@ export default function ConsolePage() {
             />
             <div className="composer-row">
               <div className="chips">
-                {CHIPS.slice(0, 4).map((c) => (
+                {CHIPS.slice(0, 6).map((c) => (
                   <button key={c.label} className="chip" onClick={() => send(c.text)} disabled={busy}>{c.label}</button>
                 ))}
               </div>
