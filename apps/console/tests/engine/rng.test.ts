@@ -2,7 +2,7 @@
 // ("same seed, same numbers"), so the RNG gets its own adversarial pass.
 
 import { describe, expect, it } from "vitest";
-import { gaussian, mulberry32, shuffled, uniform } from "@/lib/engine/rng";
+import { gaussian, mulberry32, shuffled, uniform, uniformVec } from "@/lib/engine/rng";
 
 describe("mulberry32 determinism", () => {
   it("same seed gives the identical stream", () => {
