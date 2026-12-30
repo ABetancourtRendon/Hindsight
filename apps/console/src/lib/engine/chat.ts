@@ -291,7 +291,7 @@ function simulateChange(
         : rB.rho < 1
           ? "getting thin: treat what-if answers as directionally right, not exact"
           : "at or above 1 — the shortcut is no longer safe in this world"
-    }.",
+    }.\u0060,
   );
 
   const plainDelta = bB.meanPx - bA.meanPx;
@@ -359,7 +359,7 @@ function describeResult(r: ResultPayload): string[] {
         r.shuffle.pass
           ? "it collapses, so the correction genuinely uses the outcome rather than cheating"
           : "it does not collapse enough — the classic cheating signature; do not ship this configuration"
-      }.",
+      }.\u0060,
     );
   } else if (r.type === "planning") {
     lines.push(
