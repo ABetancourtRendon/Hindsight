@@ -35,10 +35,15 @@ export interface BoatState {
   gain: number;
 }
 
-/** Keep the boat inside the square: cap the current when the motor fault grows. */
+/** Keep the boat inside the square: cap the current when the motor fault grows.
+ *  Parity with hindsight/envs/boat.py: the env allows the boundary case
+ *  command_speed * max(gain) + current == start_margin exactly, so the cap is
+ *  used as-is (no extra safety factor). A config that would push the boat out
+ *  of the square clamps the current instead of being rejected (the Python env
+ *  rejects the config; the Console stays usable and the chat says so). */
 export function effectiveCurrentLimit(cfg: BoatConfig): number {
   const cap = cfg.margin - cfg.commandSpeed * cfg.gainHi;
-  const allowed = cap > 0 ? cap * 0.98 : 0.02;
+  const allowed = cap > 0 ? cap : 0.02;
   return Math.max(0.02, Math.min(cfg.currentSpeed, allowed));
 }
 

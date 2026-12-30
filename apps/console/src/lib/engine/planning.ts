@@ -75,6 +75,14 @@ function cem(
       return Math.max(1e-3, Math.sqrt(v));
     });
   }
+  // Like cross_entropy_search in hindsight/planning.py, the final distribution
+  // mean is scored too: on a smooth landscape the mean often beats every
+  // sample, and the port must not be systematically weaker than the reference.
+  const meanScore = score([mu.map((m) => Math.max(-1, Math.min(1, m)))])[0];
+  if (meanScore < bestScore) {
+    bestScore = meanScore;
+    best = mu.map((m) => Math.max(-1, Math.min(1, m)));
+  }
   return best ?? mu.map((m) => Math.max(-1, Math.min(1, m)));
 }
 

@@ -142,25 +142,29 @@ export function shuffleTest(
 
   const r2True = r2Score(truth, corrected);
 
-  // shuffled pairings: event i gets event perm[i]'s observed outcome
+  // shuffled pairings: event i gets event perm[i]'s observed outcome.
+  // Like hindsight/metrics.py, a permutation with a fixed point is drawn again,
+  // so no event ever keeps its own outcome (that would leave real signal in
+  // the "wrong" pairing and weaken the anti-cheating control).
   let sse = 0;
-  let count = 0;
   for (let k = 0; k < nShuffles; k++) {
-    const perm = Array.from({ length: nEvents }, (_, i) => i);
-    for (let i = nEvents - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [perm[i], perm[j]] = [perm[j], perm[i]];
+    const perm: number[] = Array.from({ length: nEvents }, (_, i) => i);
+    let hasFixedPoint = true;
+    while (hasFixedPoint) {
+      for (let i = nEvents - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [perm[i], perm[j]] = [perm[j], perm[i]];
+      }
+      hasFixedPoint = perm.some((p, i) => p === i);
     }
     for (let i = 0; i < nEvents; i++) {
       const j = perm[i];
       const est = hindsightEstimate(observed[j], factualActs[i], altActs[i], cfg);
       for (let d = 0; d < 2; d++) {
         sse += (truth[i][d] - est[d]) ** 2;
-        count++;
       }
     }
   }
-  const mseShuffled = count ? sse / count : 0;
   const tss = (() => {
     const dims = 2;
     const m: number[] = new Array(dims).fill(0);
@@ -169,15 +173,14 @@ export function shuffleTest(
     for (const t of truth) for (let d = 0; d < dims; d++) total += (t[d] - m[d]) ** 2;
     return total;
   })();
-  const r2Shuffled = tss > 0 ? 1 - sse / (tss * (nShuffles || 1) * 1) : 0;
-  // pooled R2 over shuffles: compare pooled SSE to the same per-shuffle scale
-  const r2ShuffledPooled = tss > 0 ? 1 - mseShuffled / (tss / truth.length) : 0;
+  // Pooled R2 over the re-pairings, exactly as hindsight/metrics.py computes
+  // it: 1 - SSE_total / (nShuffles * TSS), TSS summed over events AND axes.
+  const r2ShuffledPooled = tss > 0 && nShuffles > 0 ? 1 - sse / (nShuffles * tss) : 0;
 
   const naiveErr = mean(naive.map((p, i) => toPx(dist(truth[i], p))));
   const corrErr = mean(corrected.map((p, i) => toPx(dist(truth[i], p))));
   const corrAxis = mean(corrected.map((p, i) => toPx(Math.abs(truth[i][0] - p[0])) + toPx(Math.abs(truth[i][1] - p[1])))) / 2;
 
-  void r2Shuffled;
   return {
     r2True,
     r2Shuffled: r2ShuffledPooled,

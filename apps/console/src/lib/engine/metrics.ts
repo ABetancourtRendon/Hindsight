@@ -32,7 +32,9 @@ export function r2Score(truth: number[][], pred: number[][]): number {
       tss += (truth[i][d] - m[d]) ** 2;
     }
   }
-  return tss > 0 ? 1 - sse / tss : 0;
+  // A perfect prediction is 1 even on zero-variance truth; anything else on
+  // zero-variance truth is 0 (never Infinity).
+  return sse === 0 ? 1 : tss > 0 ? 1 - sse / tss : 0;
 }
 
 export function successRate(distsPx: number[], thresholdPx: number): number {
