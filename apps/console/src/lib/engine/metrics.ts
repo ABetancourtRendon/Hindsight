@@ -32,7 +32,7 @@ export function r2Score(truth: number[][], pred: number[][]): number {
       tss += (truth[i][d] - m[d]) ** 2;
     }
   }
-  return tss > 0 ? 1 - sse / tss : 0;
+  return sse === 0 ? 1 : tss > 0 ? 1 - sse / tss : 0;
 }
 
 export function successRate(distsPx: number[], thresholdPx: number): number {
