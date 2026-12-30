@@ -355,10 +355,6 @@ function describeResult(r: ResultPayload): string[] {
           : r.rho.verdict === "risky"
             ? "the shortcut still helps but the margin is thin"
             : "the shortcut is not safe in this world as configured"
-      }. Shuffle test: answer quality ${r.shuffle.r2True.toFixed(3)} with correct pairings vs ${r.shuffle.r2Shuffled.toFixed(3)} with deliberately wrong ones — ${
-        r.shuffle.pass
-          ? "it collapses, so the correction genuinely uses the outcome rather than cheating"
-          : "it does not collapse enough — the classic cheating signature; do not ship this configuration"
       }.",
     );
   } else if (r.type === "planning") {
