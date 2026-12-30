@@ -85,8 +85,12 @@ function matchRunTask(q: string): TaskKind | null {
 }
 
 function parseSeedOverride(q: string): number | null {
-  const m = q.match(/seed\s*(?:=|:)?\s*(\d{1,9})/) || q.match(/seed\s+(?:it\s+)?(?:to|at)\s+(\d{1,9})/);
-  return m ? Number(m[1]) : null;
+  // Up to 10 digits so a too-large seed is rejected outright, never truncated:
+  // "seed 9999999999" must not quietly become 999999999.
+  const m = q.match(/seed\s*(?:=|:)?\s*(\d{1,10})/) || q.match(/seed\s+(?:it\s+)?(?:to|at)\s+(\d{1,10})/);
+  if (!m) return null;
+  const value = Number(m[1]);
+  return value <= 999_999_999 ? value : null;
 }
 
 function parseNOverride(q: string): number | null {
@@ -287,7 +291,7 @@ function simulateChange(
         : rB.rho < 1
           ? "getting thin: treat what-if answers as directionally right, not exact"
           : "at or above 1 — the shortcut is no longer safe in this world"
-    }.`,
+    }.",
   );
 
   const plainDelta = bB.meanPx - bA.meanPx;
@@ -316,6 +320,15 @@ function simulateChange(
     lines.push("");
     lines.push(
       `One honesty note: I capped the usable current at ${fmt(cap, 2)} — the harbour walls leave no room for more without the boat leaving the arena, so anything stronger was clamped.`,
+    );
+  } else if (
+    change.label.toLowerCase().includes("fault") &&
+    change.label.toLowerCase().includes("on") &&
+    effectiveCurrentLimit(baseCfg) > cap
+  ) {
+    lines.push("");
+    lines.push(
+      `One honesty note: with the fault on I also had to calm the hidden current from ${fmt(effectiveCurrentLimit(baseCfg), 2)} to ${fmt(cap, 2)} — a stronger motor plus the old current could push the boat out of the harbour. Both worlds stay comparable, but the current is part of the change you just saw.`,
     );
   }
 
@@ -346,7 +359,7 @@ function describeResult(r: ResultPayload): string[] {
         r.shuffle.pass
           ? "it collapses, so the correction genuinely uses the outcome rather than cheating"
           : "it does not collapse enough — the classic cheating signature; do not ship this configuration"
-      }.`,
+      }.",
     );
   } else if (r.type === "planning") {
     lines.push(
@@ -583,7 +596,12 @@ export function respond(text: string, ctx: ChatContext): ChatOutcome {
   }
 
   // 5. Plain run request (fresh seed by default; pinned if locked or given).
-  if (task && (looksLikeRunRequest(q) || !q.endsWith("?"))) {
+  // Strong run verbs decide; an explanation intent without one ("explain the
+  // counterfactual audit") is a question about results, not a rerun request —
+  // the generic word "audit" alone must not decide it.
+  const explanationIntent = /\b(explain|summar\w*|interpret|walk me through|read the results|what do the numbers)\b/.test(q);
+  const strongRun = /\b(run|execute|launch|rerun|re-run|again|repeat|give me|show me)\b/.test(q);
+  if (task && (strongRun || (!q.endsWith("?") && !explanationIntent))) {
     const locked = ctx.settings.lockSeed && seedOverride === null;
     const seed = seedOverride ?? (locked ? ctx.settings.seed : freshSeed());
     const note = seedOverride
