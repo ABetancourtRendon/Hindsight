@@ -22,12 +22,15 @@ def joint_r2(estimates: np.ndarray, outcomes: np.ndarray) -> float:
 
     ``SSE`` sums the squared errors of the estimates and ``SST`` the squared
     deviations of the true outcomes from their mean, over every event and every
-    coordinate of the scored set.
+    coordinate of the scored set. Non-finite inputs raise instead of flowing a
+    NaN into a report.
     """
     estimates = np.asarray(estimates, dtype=np.float64)
     outcomes = np.asarray(outcomes, dtype=np.float64)
     if estimates.shape != outcomes.shape:
         raise ValueError(f"estimates and outcomes must have the same shape, got {estimates.shape} and {outcomes.shape}")
+    if not np.all(np.isfinite(estimates)) or not np.all(np.isfinite(outcomes)):
+        raise ValueError("R2 needs finite estimates and outcomes; a NaN or Inf reached the scorer")
     total = float(((outcomes - outcomes.mean(axis=0)) ** 2).sum())
     if total <= 0.0:
         raise ValueError("R2 is undefined: the true outcomes have no variance")
@@ -113,6 +116,10 @@ def score_events(
         )
     if oracle is not None and np.asarray(oracle).shape != outcomes.shape:
         raise ValueError(f"oracle must have shape {outcomes.shape}, got {np.asarray(oracle).shape}")
+    if not np.all(np.isfinite(alt_actions)):
+        raise ValueError("alt_actions must be finite; a NaN or Inf reached the scorer")
+    if not np.all(np.isfinite(outcomes)):
+        raise ValueError("outcomes must be finite; a NaN or Inf reached the scorer")
     z_t, z_next = _event_embeddings(predictor, transitions)
     action = np.stack([np.asarray(transition.action, dtype=np.float32) for transition in transitions])
     outcome_term, alternative, factual = correction_terms(predictor, z_t, z_next, action, alt_actions, mode)
