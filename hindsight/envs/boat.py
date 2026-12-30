@@ -92,7 +92,10 @@ class BoatEnv(gym.Env):
         return self._render(), self._info()
 
     def step(self, action: np.ndarray) -> tuple[np.ndarray, float, bool, bool, dict]:
-        action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
+        action = np.asarray(action, dtype=np.float64)
+        if not np.all(np.isfinite(action)):
+            raise ValueError("the action must be finite; a NaN or Inf reached the environment")
+        action = np.clip(action, -1.0, 1.0)
         # One action: the commanded velocity through the water, scaled by the motor gain, plus the current.
         self._pos = self._pos + self.cfg.command_speed * self._gain * action + self._current
         self._t += 1

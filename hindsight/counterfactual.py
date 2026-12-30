@@ -82,6 +82,8 @@ class Readout:
             z = z[None]
         if z.ndim != 2 or z.shape[-1] != self.input_dim:
             raise ValueError(f"expected embeddings with shape (N, {self.input_dim}) or ({self.input_dim},)")
+        if not np.all(np.isfinite(z)):
+            raise ValueError("the readout needs finite embeddings; a NaN or Inf reached it")
         with torch.inference_mode():
             standardized = (torch.from_numpy(z) - self._x_mean) / self._x_std
             output = model(standardized) * self._y_std + self._y_mean
@@ -128,8 +130,15 @@ def fit_readout(
     y = np.asarray(states, dtype=np.float32)
     if x.shape[0] != y.shape[0]:
         raise ValueError("embeddings and states must hold the same number of frames")
-    x_mean, x_std = x.mean(axis=0), x.std(axis=0) + 1e-8
-    y_mean, y_std = y.mean(axis=0), y.std(axis=0) + 1e-8
+    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
+        raise ValueError(
+            "fit_readout needs finite values: a NaN or Inf in the embeddings or the state labels "
+            "would poison the weights and every later prediction silently"
+        )
+    # A variance floor, not an epsilon: a constant input dimension (std = 0 + 1e-8)
+    # would amplify any out-of-distribution jitter through standardization by ~1e8.
+    x_mean, x_std = x.mean(axis=0), np.maximum(x.std(axis=0), 1e-6)
+    y_mean, y_std = y.mean(axis=0), np.maximum(y.std(axis=0), 1e-6)
 
     def standardized_inputs(values):
         return torch.from_numpy((np.asarray(values, dtype=np.float32) - x_mean) / x_std)
