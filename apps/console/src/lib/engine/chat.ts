@@ -285,13 +285,13 @@ function simulateChange(
     }; it was ${cA.gatePass ? "met" : "not met"} before).`,
   );
   lines.push(
-    `**Trust (rho):** ${rA.rho.toFixed(2)} → **${rB.rho.toFixed(2)}** — ${
+    "**Trust (rho):** " + rA.rho.toFixed(2) + " → **" + rB.rho.toFixed(2) + "** — " + (
       rB.rho < 0.6
         ? "still well below 1, so reusing the observed outcome stays the smart move"
         : rB.rho < 1
           ? "getting thin: treat what-if answers as directionally right, not exact"
           : "at or above 1 — the shortcut is no longer safe in this world"
-    }.\u0060,
+    ) + ".",
   );
 
   const plainDelta = bB.meanPx - bA.meanPx;
@@ -348,18 +348,20 @@ function describeResult(r: ResultPayload): string[] {
       `The counterfactual audit asked ${r.data.nEvents} what-if questions. Plain model: ${fmt(r.data.naivePx)} px average miss. Hindsight: ${fmt(r.data.correctedPx)} px — ${pctStr(r.data.improvement)} of the error removed, answer quality R² ${r.data.r2Corrected.toFixed(3)}, ${(r.data.success10Corrected * 100).toFixed(0)}% of answers within 10 px (plain: ${(r.data.success10Naive * 100).toFixed(0)}%). The ${r.data.gatePx} px per-axis gate is ${r.data.gatePass ? "met" : "not met"}.`,
     );
   } else if (r.type === "diagnostics") {
+    const verdictLine =
+      r.rho.verdict === "strong" || r.rho.verdict === "ok"
+        ? "reusing the observed outcome is the smart move in this world"
+        : r.rho.verdict === "risky"
+          ? "the shortcut still helps but the margin is thin"
+          : "the shortcut is not safe in this world as configured";
+    const shuffleLine = r.shuffle.pass
+      ? "it collapses, so the correction genuinely uses the outcome rather than cheating"
+      : "it does not collapse enough — the classic cheating signature; do not ship this configuration";
     lines.push(
-      `Diagnostics: rho ${r.rho.rho.toFixed(3)} (± ${r.rho.rhoSe.toFixed(3)}, verdict "${r.rho.verdict}") — ${
-        r.rho.verdict === "strong" || r.rho.verdict === "ok"
-          ? "reusing the observed outcome is the smart move in this world"
-          : r.rho.verdict === "risky"
-            ? "the shortcut still helps but the margin is thin"
-            : "the shortcut is not safe in this world as configured"
-      }. Shuffle test: answer quality ${r.shuffle.r2True.toFixed(3)} with correct pairings vs ${r.shuffle.r2Shuffled.toFixed(3)} with deliberately wrong ones — ${
-        r.shuffle.pass
-          ? "it collapses, so the correction genuinely uses the outcome rather than cheating"
-          : "it does not collapse enough — the classic cheating signature; do not ship this configuration"
-      }.\u0060,
+      "Diagnostics: rho " + r.rho.rho.toFixed(3) + " (± " + r.rho.rhoSe.toFixed(3) + ', verdict "' + r.rho.verdict + '") — ' + verdictLine
+        + ". Shuffle test: answer quality " + r.shuffle.r2True.toFixed(3)
+        + " with correct pairings vs " + r.shuffle.r2Shuffled.toFixed(3)
+        + " with deliberately wrong ones — " + shuffleLine + ".",
     );
   } else if (r.type === "planning") {
     lines.push(
